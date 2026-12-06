@@ -194,6 +194,32 @@ void main() {
       expect(await l.downloadImage('https://x.org/absent.jpg'), isNull);
     });
 
+    test('boîte LEGO : seule la source adaptée est interrogée, sans MusicBrainz', () async {
+      final hosts = <String>[];
+      final l = lookupWith((u) {
+        hosts.add(u.host);
+        return http.Response(
+          jsonEncode({
+            'items': [
+              {'title': 'LEGO Star Wars Faucon Millenium 75257 - 1351 pièces', 'brand': 'LEGO'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final r = await l.lookup('5702016370034');
+      expect(hosts, ['api.upcitemdb.com']);
+      expect(r!.type, ItemType.lego);
+      expect(r.series, '75257');
+      expect(r.volume, '1351');
+    });
+
+    test('boîte LEGO : quota dépassé = aucune fiche, sans erreur ni plantage', () async {
+      final l = lookupWith((u) => http.Response('{"code":"EXCEED_LIMIT"}', 429));
+      expect(await l.lookup('5702016370034'), isNull);
+    });
+
     test('hors connexion : erreur explicite', () async {
       final l = CatalogLookup(client: MockClient((_) => throw const SocketException('offline')));
       expect(
@@ -270,6 +296,7 @@ void videoAndTitleTests() {
       expect(r.type, ItemType.lego);
       expect(r.title, 'Star Wars Faucon Millenium 75257 - 1351 pièces');
       expect(r.volume, '1351');
+      expect(r.series, '75257');
       expect(r.publisher, 'LEGO');
     });
 

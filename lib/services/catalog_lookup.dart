@@ -86,6 +86,8 @@ class CatalogLookup {
       // une erreur de MusicBrainz ne doit pas masquer le simple « rien trouvé ».
       return await _book(code) ?? await _music(code).catchError((Object _) => null);
     }
+    // Boîte LEGO (préfixe connu) : pas la peine d'interroger les bases de disques.
+    if (guessTypeFromCode(code) == ItemType.lego) return _video(code);
     // Disques d'abord (les erreurs réseau remontent), puis films via UPCitemdb.
     return await _music(code) ?? await _video(code);
   }
@@ -501,10 +503,12 @@ LookupResult? parseUpcItemDb(Map<String, dynamic> json, String code) {
   if (brand.toLowerCase().contains('lego') || rawTitle.toLowerCase().startsWith('lego')) {
     final pieces = RegExp(r'(\d{2,5})\s*(?:pi[èe]ces?|pieces?|pcs?)\b', caseSensitive: false).firstMatch(rawTitle);
     final images = item['images'];
+    final setNumber = RegExp(r'\b(\d{5,7})\b').firstMatch(rawTitle);
     return LookupResult(
       type: ItemType.lego,
       title: rawTitle.replaceFirst(RegExp(r'^lego\s*(®|™)?\s*', caseSensitive: false), '').trim(),
       publisher: 'LEGO',
+      series: setNumber?.group(1) ?? '',
       volume: pieces?.group(1) ?? '',
       coverUrl: images is List ? images.whereType<String>().firstOrNull : null,
       source: 'UPCitemdb',

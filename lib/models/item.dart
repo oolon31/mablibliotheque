@@ -53,7 +53,7 @@ enum ItemType {
     icon: Icons.extension_outlined,
     creatorLabel: '',
     publisherLabel: 'Marque',
-    identifierLabel: 'Numéro du set ou code-barres',
+    identifierLabel: 'Code-barres (EAN)',
     formats: ['Neuf, scellé', 'Ouvert, complet', 'Incomplet', 'Monté (exposé)'],
     genreLabel: 'Thème',
     formatLabel: 'État',
@@ -89,7 +89,7 @@ enum ItemType {
   /// Les vinyles n'ont pas de série ni de tome.
   bool get hasSeries => this != ItemType.vinyle && this != ItemType.lego;
 
-  /// Lego : le nombre de pièces est rangé dans le champ `volume` (pas de série ni de tome).
+  /// Lego : pas de série ni de tome. Le numéro du set est rangé dans `series`, le nombre de pièces dans `volume`.
   bool get usesPieces => this == ItemType.lego;
 
   /// Films : pas d'ISBN, mais un code-barres EAN.
@@ -166,6 +166,7 @@ class Item {
   /// « Série · T. 3 », ou une chaîne vide.
   String get seriesLabel {
     if (series.isEmpty) return '';
+    if (type.usesPieces) return 'Set $series';
     return volume.isEmpty ? series : '$series · T. $volume';
   }
 

@@ -5,7 +5,7 @@ Chaque personne a son compte et sa bibliothèque, qu'elle peut partager en lectu
 
 ## Installer l'application
 
-Téléchargez `apk/ma-bibliotheque-2.3.0.apk` sur votre téléphone Android et ouvrez-le
+Téléchargez `apk/ma-bibliotheque-2.4.0.apk` sur votre téléphone Android et ouvrez-le
 (autorisez l'installation depuis cette source si Android le demande).
 
 ## Fonctionnalités
@@ -14,6 +14,7 @@ Téléchargez `apk/ma-bibliotheque-2.3.0.apk` sur votre téléphone Android et o
 - Ajout par scan de code-barres (livres, BD, vinyles, DVD, Blu-ray), avec recherche automatique de la fiche
 - Code non reconnu : recherche du livre par titre et auteur
 - Types : vinyles, livres, BD, DVD, Blu-ray, Lego (numéro de set, thème, nombre de pièces)
+- Lego : recherche d'un set par son numéro (imprimé sur la boîte) ou par son nom, dans un catalogue de plus de 28 000 sets embarqué, utilisable sans connexion
 - Sauvegarde et restauration dans un fichier `.zip`
 - Comptes (e-mail et mot de passe), mot de passe oublié
 - Partage : invitation par e-mail, droit de lecture seule ou de modification
@@ -47,3 +48,15 @@ Les règles d'accès se testent sur PostgreSQL local, sans toucher au serveur r�
 ## Licence
 
 Projet distribué sous licence MIT : voir le fichier `LICENSE`.
+
+## Données Lego
+
+Le catalogue des sets Lego (`assets/lego_sets.tsv`) provient de [Rebrickable](https://rebrickable.com/downloads/),
+dont les données sont libres d'usage à condition d'en citer la source. Pour le mettre à jour :
+
+```bash
+python3 tool/build_lego_catalog.py
+```
+
+Rebrickable limite les téléchargements automatiques à un par jour. Les images des sets appartiennent à LEGO :
+elles ne sont pas incluses dans l'application, seulement affichées depuis le site de Rebrickable.

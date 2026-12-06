@@ -28,7 +28,7 @@ String normalize(String s) {
 
 /// Clé de tri par titre : les albums d'une même série se suivent, dans l'ordre des tomes.
 String _titleKey(Item i) {
-  if (i.series.isEmpty) return normalize(i.title);
+  if (i.series.isEmpty || i.type.usesPieces) return normalize(i.title);
   final n = int.tryParse(i.volume);
   final vol = n != null ? n.toString().padLeft(4, '0') : i.volume;
   return '${normalize(i.series)} $vol ${normalize(i.title)}';

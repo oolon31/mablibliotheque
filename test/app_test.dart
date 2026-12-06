@@ -122,12 +122,15 @@ void main() {
 
     // Un set n'a pas d'auteur ; il a un nombre de pièces et une marque préremplie.
     expect(find.widgetWithText(TextFormField, 'Nombre de pièces'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Numéro du set'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Série'), findsNothing);
+    expect(find.text('Chercher un set Lego'), findsOneWidget);
     expect(find.text('LEGO'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextFormField, 'Titre *'), 'Faucon Millenium');
     await tester.enterText(find.widgetWithText(TextFormField, 'Nombre de pièces'), '7541');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Numéro du set ou code-barres'), '75192');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Numéro du set'), '75192');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Code-barres (EAN)'), '5702016370034');
     await tester.tap(find.text('Enregistrer'));
     await tester.pumpAndSettle();
 
@@ -135,7 +138,9 @@ void main() {
     final saved = library.items.single;
     expect(saved.type, ItemType.lego);
     expect(saved.volume, '7541');
-    expect(saved.identifier, '75192');
+    expect(saved.series, '75192');
+    expect(saved.seriesLabel, 'Set 75192');
+    expect(saved.identifier, '5702016370034');
     expect(saved.publisher, 'LEGO');
     expect(saved.creator, isEmpty);
   });

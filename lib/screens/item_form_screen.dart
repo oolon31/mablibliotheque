@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/item.dart';
 import '../services/barcode.dart';
+import '../services/catalog_lookup.dart';
+import '../services/lego_catalog.dart';
 import '../state/library.dart';
 import '../widgets/cover.dart';
 import '../widgets/item_tile.dart';
+import 'lego_search_screen.dart';
 import 'scan_flow.dart';
 
 /// Ajout (item == null) ou modification d'un objet.
@@ -91,7 +94,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       creator: _type.hasCreator ? _creator.text.trim() : '',
       year: int.tryParse(_year.text.trim()),
       publisher: _publisher.text.trim(),
-      series: hasSeries ? _series.text.trim() : '',
+      series: (hasSeries || _type.usesPieces) ? _series.text.trim() : '',
       volume: (hasSeries || _type.usesPieces) ? _volume.text.trim() : '',
       genre: _genre.text.trim(),
       format: _format,
@@ -154,6 +157,38 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Impossible de récupérer l\'image : $e')));
+      }
+    }
+  }
+
+  /// Cherche un set dans le catalogue embarqué et remplit la fiche (les champs déjà saisis sont gardés).
+  Future<void> _searchLego() async {
+    final typed = _series.text.trim().isNotEmpty ? _series.text.trim() : _title.text.trim();
+    final set = await Navigator.of(context)
+        .push<LegoSet>(MaterialPageRoute(builder: (_) => LegoSearchScreen(initialQuery: typed)));
+    if (set == null || !mounted) return;
+    void fill(TextEditingController c, String v) {
+      if (c.text.trim().isEmpty && v.isNotEmpty) c.text = v;
+    }
+
+    setState(() {
+      _type = ItemType.lego;
+      fill(_title, set.name);
+      _series.text = set.boxNumber;
+      if (set.parts > 0) _volume.text = '${set.parts}';
+      fill(_year, set.year?.toString() ?? '');
+      fill(_genre, set.theme);
+      fill(_publisher, 'LEGO');
+    });
+    if (_coverPath == null) {
+      final bytes = await CatalogLookup().downloadImage(set.imageUrl);
+      if (bytes != null) {
+        final path = await saveCoverBytes(bytes);
+        if (mounted && _coverPath == null) {
+          _setCover(path);
+        } else {
+          await deleteCoverFile(path);
+        }
       }
     }
   }
@@ -265,6 +300,14 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                   onPressed: _scanIntoForm,
                 ),
               ],
+              if (_type.usesPieces) ...[
+                gap,
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.search),
+                  label: const Text('Chercher un set Lego'),
+                  onPressed: _searchLego,
+                ),
+              ],
               gap,
               TextFormField(
                 controller: _title,
@@ -282,13 +325,27 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
               ],
               if (_type.usesPieces) ...[
                 gap,
-                TextFormField(
-                  controller: _volume,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Nombre de pièces'),
-                  validator: (v) => (v == null || v.trim().isEmpty || RegExp(r'^\d{1,6}$').hasMatch(v.trim()))
-                      ? null
-                      : 'Nombre invalide',
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _series,
+                        decoration: const InputDecoration(labelText: 'Numéro du set'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _volume,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Nombre de pièces'),
+                        validator: (v) => (v == null || v.trim().isEmpty || RegExp(r'^\d{1,6}$').hasMatch(v.trim()))
+                            ? null
+                            : 'Nombre invalide',
+                      ),
+                    ),
+                  ],
                 ),
               ],
               if (_type.hasSeries) ...[

@@ -80,4 +80,14 @@ void main() {
     final creators = library.suggestions((i) => i.creator, type: ItemType.bd);
     expect(creators, ['Díaz Canales / Guarnido', 'Hergé']);
   });
+
+  test('les sets Lego se rangent par nom, pas par numéro de set', () {
+    final sets = [
+      Item(type: ItemType.lego, title: 'Zèbre', series: '10001', volume: '10', createdAt: DateTime(2026)),
+      Item(type: ItemType.lego, title: 'Avion', series: '99999', volume: '20', createdAt: DateTime(2026)),
+    ];
+    expect(filterItems(sets).map((i) => i.title), ['Avion', 'Zèbre']);
+    // On retrouve un set par son numéro.
+    expect(filterItems(sets, query: '99999').map((i) => i.title), ['Avion']);
+  });
 }

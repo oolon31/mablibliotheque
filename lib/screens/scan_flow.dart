@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../models/item.dart';
 import '../services/barcode.dart';
 import '../services/catalog_lookup.dart';
+import '../services/lego_catalog.dart';
 import '../state/library.dart';
 import '../widgets/cover.dart';
 import 'item_detail_screen.dart';
 import 'item_form_screen.dart';
+import 'lego_search_screen.dart';
 import 'scanner_screen.dart';
 import 'title_search_screen.dart';
 
@@ -136,8 +138,23 @@ Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
   if (outcome == null || !context.mounted) return;
   var finalCode = code;
 
-  // Code non reconnu : proposer une recherche par titre et auteur.
-  if (outcome.result == null && outcome.error == null) {
+  // Boîte LEGO non reconnue : chercher le set par son numéro (imprimé sur la boîte).
+  if (outcome.result == null && outcome.error == null && guessTypeFromCode(code) == ItemType.lego) {
+    final wantSearch = await _askLegoSearch(context);
+    if (wantSearch == true && context.mounted) {
+      final picked = await nav.push<LegoSet>(MaterialPageRoute(builder: (_) => const LegoSearchScreen()));
+      if (picked != null) {
+        final bytes = await CatalogLookup().downloadImage(picked.imageUrl);
+        final cover = bytes == null ? null : await saveCoverBytes(bytes);
+        outcome = LookupOutcome(result: picked.toLookup(), coverPath: cover);
+      }
+    }
+  }
+
+  if (!context.mounted) return;
+
+  // Livre : code non reconnu, proposer une recherche par titre et auteur.
+  if (outcome.result == null && outcome.error == null && isIsbn(code)) {
     final wantSearch = await _askTitleSearch(context);
     if (wantSearch == true && context.mounted) {
       final picked = await nav.push<TitleMatch>(MaterialPageRoute(builder: (_) => const TitleSearchScreen()));
@@ -164,6 +181,22 @@ Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
   );
   messenger.showSnackBar(SnackBar(content: Text(outcome.message()), duration: const Duration(seconds: 5)));
 }
+
+Future<bool?> _askLegoSearch(BuildContext context) => showDialog<bool>(
+  context: context,
+  builder: (ctx) => AlertDialog(
+    icon: const Icon(Icons.extension_outlined),
+    title: const Text('Boîte Lego reconnue'),
+    content: const Text(
+      'Ce code-barres est bien celui d\'une boîte Lego, mais aucune fiche n\'y est rattachée. '
+      'Cherchez le set par son numéro, imprimé sur la boîte (par exemple 75257).',
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Saisir à la main')),
+      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Chercher le set')),
+    ],
+  ),
+);
 
 Future<bool?> _askTitleSearch(BuildContext context) => showDialog<bool>(
   context: context,

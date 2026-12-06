@@ -24,7 +24,8 @@ class ItemDetailScreen extends StatelessWidget {
 
     final infos = <(String, String)>[
       if (item.creator.isNotEmpty) (item.type.creatorLabel, item.creator),
-      if (item.seriesLabel.isNotEmpty) ('Série', item.seriesLabel),
+      if (item.seriesLabel.isNotEmpty)
+        item.type.usesPieces ? ('Numéro du set', item.series) : ('Série', item.seriesLabel),
       if (item.year != null) ('Année', '${item.year}'),
       if (item.publisher.isNotEmpty) (item.type.publisherLabel, item.publisher),
       if (item.type.usesPieces && item.volume.isNotEmpty) ('Pièces', item.volume),
