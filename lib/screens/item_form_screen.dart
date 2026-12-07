@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../cloud/covers.dart' show CoverException;
 import '../models/item.dart';
 import '../services/barcode.dart';
 import '../services/catalog_lookup.dart';
@@ -108,11 +109,25 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       coverPath: _coverPath,
       createdAt: widget.item?.createdAt ?? DateTime.now(),
     );
-    if (_isNew) {
-      await library.add(data);
-    } else {
-      await library.save(data);
-      if (widget.item!.coverPath != _coverPath) await deleteCoverFile(widget.item!.coverPath);
+    try {
+      if (_isNew) {
+        await library.add(data);
+      } else {
+        await library.save(data);
+        if (widget.item!.coverPath != _coverPath) await deleteCoverFile(widget.item!.coverPath);
+      }
+    } catch (e) {
+      // Rien n'est enregistré : on reste sur le formulaire, pour réessayer ou retirer la couverture.
+      if (!mounted) return;
+      setState(() => _saving = false);
+      final detail = e.toString();
+      final reason = e is CoverException
+          ? e.message
+          : 'Vérifiez votre connexion et réessayez. (${detail.length > 140 ? detail.substring(0, 140) : detail})';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(duration: const Duration(seconds: 10), content: Text('Enregistrement impossible. $reason')),
+      );
+      return;
     }
     _saved = true;
     if (mounted) Navigator.of(context).pop();

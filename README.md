@@ -5,7 +5,7 @@ Chaque personne a son compte et sa bibliothèque, qu'elle peut partager en lectu
 
 ## Installer l'application
 
-Téléchargez `apk/ma-bibliotheque-2.4.0.apk` sur votre téléphone Android et ouvrez-le
+Téléchargez `apk/ma-bibliotheque-2.4.1.apk` sur votre téléphone Android et ouvrez-le
 (autorisez l'installation depuis cette source si Android le demande).
 
 ## Fonctionnalités

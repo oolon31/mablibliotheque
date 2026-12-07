@@ -144,4 +144,31 @@ void main() {
     expect(saved.publisher, 'LEGO');
     expect(saved.creator, isEmpty);
   });
+
+  testWidgets('un enregistrement qui échoue affiche une erreur au lieu de rester muet', (tester) async {
+    final library = Library(_FailingRepository());
+    await library.load();
+    await tester.pumpWidget(
+      LibraryScope(
+        library: library,
+        child: const MaterialApp(home: ItemFormScreen(initialType: ItemType.lego)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextFormField, 'Titre *'), 'Faucon Millenium');
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Enregistrement impossible'), findsOneWidget);
+    // On reste sur le formulaire, bouton de nouveau utilisable, rien d'enregistré.
+    expect(find.text('Titre *'), findsOneWidget);
+    final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Enregistrer'));
+    expect(button.onPressed, isNotNull);
+    expect(library.items, isEmpty);
+  });
+}
+
+class _FailingRepository extends MemoryItemRepository {
+  @override
+  Future<Item> insert(Item item) => throw StateError('le serveur a refusé');
 }
