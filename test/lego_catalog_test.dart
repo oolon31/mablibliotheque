@@ -57,6 +57,20 @@ void main() {
       expect(r.year, 2017);
     });
 
+    test('retrouver un set par son numéro, avec ou sans le suffixe de version', () {
+      expect(findLegoSet(data.sets, '75257')!.number, '75257-1');
+      expect(findLegoSet(data.sets, '75257-1')!.number, '75257-1');
+      expect(findLegoSet(data.sets, ' 75192 ')!.name, 'Millennium Falcon');
+      expect(findLegoSet(data.sets, '00000000'), isNull);
+      expect(findLegoSet(data.sets, ''), isNull);
+    });
+
+    test('un set associé à un code-barres indique sa source', () {
+      final r = findLegoSet(data.sets, '75257')!.toLookup(source: 'mémoire des codes-barres Lego');
+      expect(r.source, 'mémoire des codes-barres Lego');
+      expect(r.series, '75257');
+    });
+
     test('les lignes mal formées sont ignorées', () {
       final d = parseLegoCatalog('#rebrickable\t2026-01-01\nbad line\n1-1\tOk\t2000\tCity\t10\n\t\t\t\t\n');
       expect(d.sets.single.number, '1-1');

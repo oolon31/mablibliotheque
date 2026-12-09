@@ -124,6 +124,33 @@ select 'bob après retrait (attendu 0)' as etape, count(*) from public.items whe
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select 'alice rend visible dave' as etape, public.invite_by_email('dave@x.fr', 'write') as resultat;
 
+-- ---- Mémoire des codes-barres Lego
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.lego_barcodes (ean, set_number) values ('5702016370799', '75257');
+select 'alice a enregistré un code Lego (créateur = elle)' as etape, ean, set_number, created_by = auth.uid() as createur_ok from public.lego_barcodes;
+-- Un second enregistrement du même code est ignoré, sans erreur (premier arrivé, premier servi)
+insert into public.lego_barcodes (ean, set_number) values ('5702016370799', '99999') on conflict do nothing;
+select 'doublon ignoré : le set reste 75257' as etape, set_number from public.lego_barcodes where ean = '5702016370799';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select 'carol (inconnue d''alice) lit la mémoire partagée' as etape, set_number from public.lego_barcodes where ean = '5702016370799';
+select pg_temp.expect_denied($q$delete from public.lego_barcodes where ean = '5702016370799'$q$, 'carol supprime le code d''alice');
+select pg_temp.expect_denied($q$insert into public.lego_barcodes (ean, set_number, created_by) values ('1111111111111', '1', '00000000-0000-0000-0000-00000000000a')$q$, 'carol enregistre un code au nom d''alice');
+select pg_temp.expect_denied($q$insert into public.lego_barcodes (ean, set_number) values ('abc', '1')$q$, 'code-barres invalide refusé');
+select 'carol : le code d''alice est toujours là' as etape, count(*) from public.lego_barcodes;
+
+-- ---- Statistiques du serveur
+select 'statistiques (carol)' as etape,
+       (public.app_stats() ->> 'users')::int as utilisateurs,
+       (public.app_stats() ->> 'db_bytes')::bigint > 0 as base_mesuree,
+       (public.app_stats() ->> 'db_limit_bytes')::bigint as limite_base;
+select pg_temp.as_anon();
+do $$ begin perform public.app_stats(); raise exception 'ÉCHEC : anonyme peut lire les statistiques';
+exception when insufficient_privilege then raise notice 'OK : anonyme refusé sur app_stats'; end $$;
+do $$ begin perform count(*) from public.lego_barcodes; raise exception 'ÉCHEC : anonyme peut lire la mémoire des codes';
+exception when insufficient_privilege then raise notice 'OK : anonyme refusé sur lego_barcodes'; end $$;
+reset role;
+
 -- ---- Anonyme : rien du tout
 select pg_temp.as_anon();
 do $$ begin perform count(*) from public.items; raise exception 'ÉCHEC : anonyme peut lire items';

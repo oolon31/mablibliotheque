@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../cloud/server_stats.dart';
+import '../cloud/session.dart';
 import '../models/item.dart';
 import '../state/library.dart';
 import '../widgets/cover.dart';
@@ -39,6 +41,8 @@ class StatsPage extends StatelessWidget {
           ),
         ..._top(context, 'Genres favoris', owned.map((i) => i.genre)),
         ..._top(context, 'Artistes et auteurs les plus présents', owned.map((i) => i.creator)),
+        // Statistiques du serveur : seulement quand on est connecté à un compte.
+        if (AppScope.maybeOf(context) != null) ...[const SizedBox(height: 32), const ServerStatsSection()],
       ],
     );
   }
@@ -121,6 +125,125 @@ class _Bar extends StatelessWidget {
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: total == 0 ? 0 : count / total,
+              minHeight: 8,
+              color: color,
+              backgroundColor: color.withValues(alpha: 0.12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nombre d'utilisateurs et occupation de la base de données et du stockage des couvertures.
+/// [load] permet de fournir d'autres données (tests).
+class ServerStatsSection extends StatefulWidget {
+  const ServerStatsSection({super.key, this.load});
+
+  final Future<ServerStats> Function()? load;
+
+  @override
+  State<ServerStatsSection> createState() => _ServerStatsSectionState();
+}
+
+class _ServerStatsSectionState extends State<ServerStatsSection> {
+  late final Future<ServerStats> _future = (widget.load ?? fetchServerStats)();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<ServerStats>(
+      future: _future,
+      builder: (context, snap) {
+        final header = Text('Serveur', style: theme.textTheme.titleMedium);
+        if (snap.connectionState != ConnectionState.done) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [header, const SizedBox(height: 12), const LinearProgressIndicator()],
+          );
+        }
+        if (snap.hasError || !snap.hasData) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              header,
+              const SizedBox(height: 8),
+              Text(
+                'Statistiques du serveur indisponibles. Si le problème persiste, rejouez le fichier schema.sql dans Supabase.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          );
+        }
+        final s = snap.data!;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            header,
+            const SizedBox(height: 8),
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.people_outline),
+                title: const Text('Utilisateurs inscrits'),
+                trailing: Text('${s.users}', style: theme.textTheme.headlineSmall),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _UsageBar(label: 'Base de données', used: s.dbBytes, limit: s.dbLimitBytes, percent: s.dbPercent),
+            _UsageBar(
+              label: 'Couvertures (stockage)',
+              used: s.storageBytes,
+              limit: s.storageLimitBytes,
+              percent: s.storagePercent,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Limites de l\'offre gratuite Supabase. Au-delà de 80 %, pensez à faire de la place ou à changer d\'offre.',
+                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _UsageBar extends StatelessWidget {
+  const _UsageBar({required this.label, required this.used, required this.limit, required this.percent});
+
+  final String label;
+  final int used;
+  final int limit;
+  final double percent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Rouge à partir de 80 % : il reste peu de place.
+    final color = percent >= 80 ? theme.colorScheme.error : theme.colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(label)),
+              Text(
+                '${formatBytes(used)} / ${formatBytes(limit)} · ${formatPercent(percent)}',
+                style: theme.textTheme.labelLarge?.copyWith(color: percent >= 80 ? color : null),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: (percent / 100).clamp(0.0, 1.0),
               minHeight: 8,
               color: color,
               backgroundColor: color.withValues(alpha: 0.12),

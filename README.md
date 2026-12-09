@@ -5,7 +5,7 @@ Chaque personne a son compte et sa bibliothèque, qu'elle peut partager en lectu
 
 ## Installer l'application
 
-Téléchargez `apk/ma-bibliotheque-2.4.1.apk` sur votre téléphone Android et ouvrez-le
+Téléchargez `apk/ma-bibliotheque-2.5.0.apk` sur votre téléphone Android et ouvrez-le
 (autorisez l'installation depuis cette source si Android le demande).
 
 ## Fonctionnalités
@@ -14,6 +14,8 @@ Téléchargez `apk/ma-bibliotheque-2.4.1.apk` sur votre téléphone Android et o
 - Ajout par scan de code-barres (livres, BD, vinyles, DVD, Blu-ray), avec recherche automatique de la fiche
 - Code non reconnu : recherche du livre par titre et auteur
 - Types : vinyles, livres, BD, DVD, Blu-ray, Lego (numéro de set, thème, nombre de pièces)
+- Lego : mémoire partagée des codes-barres (un code relié une fois à un set est reconnu au scan suivant, par tous les utilisateurs)
+- Statistiques : nombre d'utilisateurs et occupation de la base et du stockage du serveur
 - Lego : recherche d'un set par son numéro (imprimé sur la boîte) ou par son nom, dans un catalogue de plus de 28 000 sets embarqué, utilisable sans connexion
 - Sauvegarde et restauration dans un fichier `.zip`
 - Comptes (e-mail et mot de passe), mot de passe oublié

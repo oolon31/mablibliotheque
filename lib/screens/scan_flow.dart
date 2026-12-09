@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../cloud/lego_barcodes.dart';
 import '../models/item.dart';
 import '../services/barcode.dart';
 import '../services/catalog_lookup.dart';
@@ -33,8 +34,13 @@ Future<String?> scanCode(BuildContext context) =>
 Future<LookupOutcome> _fetch(String code) async {
   final lookup = CatalogLookup();
   LookupResult? result;
+  // Boîte Lego déjà vue (par vous ou par un autre utilisateur) : reconnue sans rien chercher en ligne.
+  final known = await LegoBarcodes.resolve(code);
+  if (known != null) {
+    result = known.toLookup(source: 'mémoire des codes-barres Lego');
+  }
   try {
-    result = await lookup.lookup(code);
+    result ??= await lookup.lookup(code);
   } on LookupException catch (e) {
     return LookupOutcome(error: e.message);
   } catch (_) {

@@ -269,6 +269,48 @@ alter table public.items add constraint items_type_check
   check (type in ('vinyle', 'livre', 'bd', 'dvd', 'bluray', 'lego'));
 
 -- ---------------------------------------------------------------------------
+-- Mémoire partagée des codes-barres Lego : code-barres (EAN) -> numéro du set.
+-- Aucune base gratuite ne relie les deux ; l'application l'apprend à chaque association faite
+-- par un utilisateur, et le prochain scan de la même boîte est reconnu aussitôt.
+-- ---------------------------------------------------------------------------
+create table if not exists public.lego_barcodes (
+  ean        text primary key check (ean ~ '^[0-9]{8,14}$'),
+  set_number text not null check (set_number ~ '^[0-9A-Za-z-]{1,14}$'),
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.lego_barcodes enable row level security;
+drop policy if exists lego_barcodes_read on public.lego_barcodes;
+create policy lego_barcodes_read on public.lego_barcodes for select to authenticated using (true);
+drop policy if exists lego_barcodes_add on public.lego_barcodes;
+create policy lego_barcodes_add on public.lego_barcodes for insert to authenticated
+  with check (created_by = auth.uid());
+drop policy if exists lego_barcodes_remove on public.lego_barcodes;
+create policy lego_barcodes_remove on public.lego_barcodes for delete to authenticated
+  using (created_by = auth.uid());
+grant select, insert, delete on public.lego_barcodes to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Statistiques du serveur, affichées dans l'application : nombre d'utilisateurs et
+-- occupation de la base et du stockage des couvertures.
+-- Les limites ci-dessous sont celles de l'offre gratuite de Supabase (500 Mo de base,
+-- 1 Go de stockage) : à modifier ici si vous changez d'offre.
+-- ---------------------------------------------------------------------------
+create or replace function public.app_stats()
+returns json language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'users', (select count(*) from public.profiles),
+    'db_bytes', pg_database_size(current_database()),
+    'db_limit_bytes', 524288000,
+    'storage_bytes', coalesce((select sum((metadata ->> 'size')::bigint)
+                               from storage.objects where bucket_id = 'covers'), 0),
+    'storage_limit_bytes', 1073741824
+  );
+$$;
+revoke execute on function public.app_stats() from public, anon;
+grant execute on function public.app_stats() to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Droits de base. Les nouveaux projets Supabase n'accordent plus rien automatiquement :
 -- sans ces lignes, l'application reçoit « permission denied » (code 42501).
 -- ---------------------------------------------------------------------------

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../cloud/covers.dart' show CoverException;
+import '../cloud/lego_barcodes.dart';
 import '../models/item.dart';
 import '../services/barcode.dart';
 import '../services/catalog_lookup.dart';
@@ -130,6 +133,10 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       return;
     }
     _saved = true;
+    // Un Lego enregistré avec son code-barres et son numéro de set : on l'apprend pour les prochains scans.
+    if (data.type.usesPieces && data.identifier.isNotEmpty && data.series.isNotEmpty) {
+      unawaited(LegoBarcodes.remember(data.identifier, data.series));
+    }
     if (mounted) Navigator.of(context).pop();
   }
 

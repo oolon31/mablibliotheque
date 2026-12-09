@@ -61,8 +61,9 @@ bool isPlausibleCode(String raw) {
 ItemType guessTypeFromCode(String code) {
   if (isIsbn(code)) return ItemType.livre;
   final c = normalizeCode(code).replaceFirst(RegExp(r'^0+'), '');
-  // Préfixes GS1 des boîtes LEGO : 5702016 et 5702017 (Europe), 673419 (États-Unis).
-  if (c.startsWith('5702016') || c.startsWith('5702017') || c.startsWith('673419')) return ItemType.lego;
+  // Préfixes GS1 des boîtes LEGO : 5702014 à 5702017 (Europe), 673419 (États-Unis).
+  const legoPrefixes = ['5702014', '5702015', '5702016', '5702017', '673419'];
+  if (legoPrefixes.any(c.startsWith)) return ItemType.lego;
   return ItemType.vinyle;
 }
 

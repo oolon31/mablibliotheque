@@ -26,7 +26,7 @@ class LegoSet {
   String get imageUrl => 'https://cdn.rebrickable.com/media/sets/$number.jpg';
 
   /// Fiche prête à remplir le formulaire : numéro du set dans `series`, pièces dans `volume`.
-  LookupResult toLookup() => LookupResult(
+  LookupResult toLookup({String source = 'Rebrickable'}) => LookupResult(
     type: ItemType.lego,
     title: name,
     year: year,
@@ -35,7 +35,7 @@ class LegoSet {
     volume: parts > 0 ? '$parts' : '',
     genre: theme,
     coverUrl: imageUrl,
-    source: 'Rebrickable',
+    source: source,
   );
 }
 
@@ -88,6 +88,19 @@ List<LegoSet> searchLegoSets(List<LegoSet> all, String query, {int limit = 40}) 
     return byYear != 0 ? byYear : a.$1.name.compareTo(b.$1.name);
   });
   return [for (final h in hits.take(limit)) h.$1];
+}
+
+/// Le set portant ce numéro (« 75257 » ou « 75257-1 »), ou null. La version « -1 » est préférée.
+LegoSet? findLegoSet(List<LegoSet> all, String number) {
+  final n = number.trim();
+  if (n.isEmpty) return null;
+  for (final s in all) {
+    if (s.number == n) return s;
+  }
+  for (final s in all) {
+    if (s.boxNumber == n) return s;
+  }
+  return null;
 }
 
 LegoCatalogData _parseIsolate(String tsv) => parseLegoCatalog(tsv);

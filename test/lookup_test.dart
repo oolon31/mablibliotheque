@@ -304,6 +304,10 @@ void videoAndTitleTests() {
       expect(guessTypeFromCode('5702016370034'), ItemType.lego);
       expect(guessTypeFromCode('5702017153469'), ItemType.lego);
       expect(guessTypeFromCode('0673419340144'), ItemType.lego);
+      // Toutes les familles de préfixes européens, dont le code réel du set 75257.
+      for (final c in ['5702014000000', '5702015866453', '5702016370799', '5702017153469']) {
+        expect(guessTypeFromCode(c), ItemType.lego, reason: c);
+      }
       expect(guessTypeFromCode('9782070360024'), ItemType.livre);
       expect(guessTypeFromCode('196587737313'), ItemType.vinyle);
     });
