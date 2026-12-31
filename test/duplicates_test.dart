@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:ma_bibliotheque/data/item_repository.dart';
 import 'package:ma_bibliotheque/models/item.dart';
+import 'package:ma_bibliotheque/app.dart';
+import 'package:ma_bibliotheque/screens/home_screen.dart';
 import 'package:ma_bibliotheque/screens/item_detail_screen.dart';
 import 'package:ma_bibliotheque/screens/item_form_screen.dart';
 import 'package:ma_bibliotheque/services/duplicates.dart';
@@ -75,6 +77,77 @@ void main() {
       final owned = _item(ItemType.livre, 'Dune');
       expect(findDuplicate([wish, owned], _item(ItemType.livre, 'Dune'))!.item, same(owned));
     });
+  });
+
+  group('duplicateGroups', () {
+    test('regroupe par code, titre, tome et set, et ignore les objets uniques', () {
+      final groups = duplicateGroups([
+        _item(ItemType.livre, 'Zadig', identifier: '2070360024'),
+        _item(ItemType.livre, 'Dune', creator: 'Herbert', wishlist: true),
+        _item(ItemType.livre, 'Candide'),
+        _item(ItemType.livre, 'Zadig, poche', identifier: '978-2070360024'),
+        _item(ItemType.livre, 'DUNE', creator: 'Frank Herbert'),
+        _item(ItemType.bd, 'Le Gaulois', series: 'Astérix', volume: '1'),
+        _item(ItemType.bd, 'Astérix le Gaulois', series: 'asterix', volume: '01'),
+        _item(ItemType.lego, 'Faucon', series: '75257-1'),
+        _item(ItemType.lego, 'Falcon', series: '75257'),
+      ]);
+      expect(groups.map((g) => g.map((i) => i.title).toList()), [
+        ['DUNE', 'Dune'],
+        ['Faucon', 'Falcon'],
+        ['Le Gaulois', 'Astérix le Gaulois'],
+        ['Zadig', 'Zadig, poche'],
+      ]);
+    });
+
+    test('une fiche sans tome ne réunit pas toute la série', () {
+      final groups = duplicateGroups([
+        _item(ItemType.bd, 'One Piece', series: 'One Piece'),
+        for (var t = 1; t <= 3; t++) _item(ItemType.bd, 'One Piece', series: 'One Piece', volume: '$t'),
+      ]);
+      expect(groups.single.length, 2);
+    });
+
+    test('reste rapide sur une grande bibliothèque', () {
+      final items = [for (var n = 0; n < 5000; n++) _item(ItemType.livre, 'Livre $n', creator: 'Auteur ${n % 50}')];
+      final watch = Stopwatch()..start();
+      expect(duplicateGroups([...items, items.first]).single.length, 2);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    });
+  });
+
+  testWidgets('écran des doublons : ouvert depuis le menu, se met à jour après une suppression', (tester) async {
+    final library = Library(MemoryItemRepository());
+    await library.load();
+    await library.add(_item(ItemType.vinyle, 'Kind of Blue', creator: 'Miles Davis'));
+    await library.add(_item(ItemType.vinyle, 'Kind of blue', creator: 'Miles Davis', wishlist: true));
+    await library.add(_item(ItemType.livre, 'Dune'));
+    await tester.pumpWidget(
+      LibraryScope(
+        library: library,
+        child: const BibliothequeApp(home: HomeScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Plus d\'options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Voir les doublons'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kind of Blue'), findsOneWidget);
+    expect(find.text('Kind of blue'), findsOneWidget);
+    expect(find.textContaining('Envies'), findsOneWidget);
+    expect(find.text('Dune'), findsNothing);
+
+    await tester.tap(find.text('Kind of blue'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ItemDetailScreen), findsOneWidget);
+    await tester.tap(find.byTooltip('Supprimer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Supprimer'));
+    await tester.pumpAndSettle();
+    expect(library.items.length, 2);
+    expect(find.text('Aucun doublon'), findsOneWidget);
   });
 
   group('formulaire d\'ajout', () {

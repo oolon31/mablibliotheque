@@ -26,6 +26,42 @@ DuplicateMatch? findDuplicate(Iterable<Item> items, Item draft) {
   return similar == null ? null : DuplicateMatch(similar, exact: false);
 }
 
+/// Regroupe les objets déjà enregistrés qui font double emploi, par titre. Les objets uniques sont absents.
+///
+/// Dans un groupe, tous se correspondent deux à deux : une fiche sans numéro de tome ne réunit pas toute une série.
+List<List<Item>> duplicateGroups(Iterable<Item> items) {
+  final sorted = [...items.where((i) => !i.wishlist), ...items.where((i) => i.wishlist)];
+  final groups = <List<Item>>[];
+  // On ne compare que des objets ayant une clé en commun : rapide même avec des milliers de fiches.
+  final byKey = <String, Set<List<Item>>>{};
+  for (final item in sorted) {
+    final keys = _bucketKeys(item);
+    final candidates = {for (final k in keys) ...?byKey[k]};
+    var group = candidates.where((g) => g.every((other) => _matches(other, item))).firstOrNull;
+    if (group == null) {
+      group = [];
+      groups.add(group);
+    }
+    group.add(item);
+    for (final k in keys) {
+      (byKey[k] ??= Set.identity()).add(group);
+    }
+  }
+  return groups.where((g) => g.length > 1).toList()
+    ..sort((a, b) => normalize(a.first.title).compareTo(normalize(b.first.title)));
+}
+
+bool _matches(Item a, Item b) => _sameIdentifier(a.identifier, b.identifier) || _sameWork(a, b);
+
+/// Deux objets qui se correspondent ont toujours au moins une de ces clés en commun.
+List<String> _bucketKeys(Item i) => [
+  if (i.identifier.isNotEmpty)
+    'code ${_isBarcode(i.identifier) ? normalizeCode(i.identifier).replaceFirst(RegExp(r'^0+'), '') : _key(i.identifier)}',
+  '${i.type.name} titre ${_key(i.title)}',
+  if (i.type.usesPieces) 'set ${_setNumber(i)}',
+  if (i.type.hasSeries && i.volume.isNotEmpty) '${i.type.name} tome ${_key(i.series)} ${_volume(i.volume)}',
+];
+
 /// Un vrai code-barres ne contient que des chiffres ; une référence de disque (« CL 1355 ») a aussi des lettres.
 bool _isBarcode(String s) => RegExp(r'^[\d\s-]+[xX]?$').hasMatch(s.trim()) && isPlausibleCode(s);
 
@@ -47,8 +83,8 @@ bool _sameWork(Item a, Item b) {
 
   if (a.type.usesPieces) {
     // Lego : le numéro du set fait foi (« 75257 » et « 75257-1 » désignent la même boîte).
-    String number(Item i) => i.series.trim().replaceFirst(RegExp(r'-1$'), '');
-    if (number(a).isNotEmpty && number(b).isNotEmpty) return number(a) == number(b);
+    final na = _setNumber(a), nb = _setNumber(b);
+    if (na.isNotEmpty && nb.isNotEmpty) return na == nb;
     return _sameText(a.title, b.title);
   }
 
@@ -62,6 +98,8 @@ bool _sameWork(Item a, Item b) {
   }
   return _sameText(a.title, b.title) && _compatibleCreators(a.creator, b.creator);
 }
+
+String _setNumber(Item i) => i.series.trim().replaceFirst(RegExp(r'-1$'), '');
 
 bool _sameText(String a, String b) => _key(a).isNotEmpty && _key(a) == _key(b);
 
