@@ -34,6 +34,10 @@ String _titleKey(Item i) {
   return '${normalize(i.series)} $vol ${normalize(i.title)}';
 }
 
+/// Un code-barres peut s'écrire avec ou sans zéro devant (EAN-13 ou UPC) : on cherche sans.
+String _withoutLeadingZeros(String word) =>
+    RegExp(r'^\d{8,}$').hasMatch(word) ? word.replaceFirst(RegExp(r'^0+(?=.)'), '') : word;
+
 /// Filtre et trie une liste d'objets. Fonction pure, testée séparément.
 List<Item> filterItems(
   Iterable<Item> items, {
@@ -50,7 +54,7 @@ List<Item> filterItems(
     final haystack = normalize(
       [i.title, i.creator, i.series, i.publisher, i.genre, i.identifier, i.notes, i.year?.toString() ?? ''].join(' '),
     );
-    return words.every(haystack.contains);
+    return words.every((w) => haystack.contains(_withoutLeadingZeros(w)));
   }).toList();
 
   int byTitle(Item a, Item b) => _titleKey(a).compareTo(_titleKey(b));

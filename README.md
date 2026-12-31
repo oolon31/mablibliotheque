@@ -14,6 +14,7 @@ Téléchargez `apk/ma-bibliotheque-2.5.0.apk` sur votre téléphone Android et o
 - Ajout par scan de code-barres (livres, BD, vinyles, DVD, Blu-ray), avec recherche automatique de la fiche
 - Alerte de doublon à l'ajout, au scan comme à la saisie manuelle (même code, ou même titre et auteur)
 - Liste des doublons déjà présents (menu ⋮, « Voir les doublons »)
+- Vinyles : recherche dans MusicBrainz, puis dans Discogs
 - Code non reconnu : recherche du livre par titre et auteur
 - Types : vinyles, livres, BD, DVD, Blu-ray, Lego (numéro de set, thème, nombre de pièces)
 - Lego : mémoire partagée des codes-barres (un code relié une fois à un set est reconnu au scan suivant, par tous les utilisateurs)
@@ -40,6 +41,11 @@ flutter build apk --release  # génère l'APK
 3. Dans **Authentication → URL Configuration**, ajoutez `fr.mabibliotheque://reset-password` aux Redirect URLs.
 4. Renseignez l'adresse et la clé publique dans `lib/cloud/config.dart`.
 
+5. Pour la recherche des vinyles dans Discogs, créez une application sur [discogs.com/settings/developers](https://www.discogs.com/settings/developers),
+   enregistrez ses « Consumer Key » et « Consumer Secret » dans **Edge Functions → Secrets**
+   sous les noms `DISCOGS_KEY` et `DISCOGS_SECRET`, puis lancez `supabase functions deploy discogs`.
+   Sans ces clés, l'application fonctionne mais ne cherche que dans MusicBrainz. Ne les mettez jamais dans le dépôt.
+
 Les règles d'accès se testent sur PostgreSQL local, sans toucher au serveur réel : voir `supabase/tests/README.md`.
 
 ## Limites connues
@@ -52,6 +58,11 @@ Les règles d'accès se testent sur PostgreSQL local, sans toucher au serveur r�
 ## Licence
 
 Projet distribué sous licence MIT : voir le fichier `LICENSE`.
+
+## Données Discogs
+
+Cette application utilise l'API de Discogs, mais n'est ni affiliée à Discogs, ni parrainée ou approuvée par Discogs.
+Les fiches signalées « Discogs » contiennent des données fournies par [Discogs](https://www.discogs.com/).
 
 ## Données Lego
 

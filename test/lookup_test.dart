@@ -149,6 +149,67 @@ void main() {
       expect(hosts, ['musicbrainz.org']);
     });
 
+    group('Discogs en secours', () {
+      Map<String, dynamic> discogs(List<Map<String, Object>> results) => {'results': results};
+      final sehnsucht = {
+        'title': 'Rammstein (2) - Sehnsucht',
+        'year': '2017',
+        'format': ['Vinyl', 'LP', 'Album'],
+        'format_quantity': 2,
+        'label': ['Vertigo', 'Universal'],
+        'genre': ['Rock'],
+        'cover_image': 'https://i.discogs.com/x.jpg',
+      };
+      http.Response none(Uri u) => http.Response('{"releases": [], "items": []}', 200);
+
+      CatalogLookup withDiscogs(http.Response Function(Uri) handler, Map<String, dynamic>? answer) =>
+          CatalogLookup(client: MockClient((req) async => handler(req.url)), discogs: (_) async => answer)
+            ..retryDelay = Duration.zero;
+
+      test('un vinyle inconnu de MusicBrainz est trouvé', () async {
+        final cd = {
+          'title': 'Rammstein - Sehnsucht',
+          'format': ['CD'],
+        };
+        final r = (await withDiscogs(none, discogs([cd, sehnsucht])).lookup('602527296661'))!;
+        expect(r.source, 'Discogs');
+        expect(r.type, ItemType.vinyle);
+        expect(r.creator, 'Rammstein');
+        expect(r.title, 'Sehnsucht');
+        expect(r.year, 2017);
+        expect(r.publisher, 'Vertigo');
+        expect(r.format, 'Double album');
+        expect(r.coverUrl, 'https://i.discogs.com/x.jpg');
+      });
+
+      test('MusicBrainz en panne : Discogs répond quand même', () async {
+        final r = await withDiscogs((_) => http.Response('', 503), discogs([sehnsucht])).lookup('602527296661');
+        expect(r!.source, 'Discogs');
+      });
+
+      test('MusicBrainz en panne et rien dans Discogs : erreur, pas « rien trouvé »', () {
+        final l = withDiscogs((_) => http.Response('', 503), discogs([]));
+        expect(() => l.lookup('602527296661'), throwsA(isA<LookupException>()));
+      });
+
+      test('Discogs indisponible, ou un film : la recherche continue', () async {
+        final film = {
+          'title': 'Queen - Live',
+          'format': ['DVD'],
+        };
+        expect(await withDiscogs(none, null).lookup('602527296661'), isNull);
+        expect(await withDiscogs(none, discogs([film])).lookup('602527296661'), isNull);
+      });
+
+      test('MusicBrainz connaît le disque : Discogs n\'est pas sollicité', () async {
+        final l = CatalogLookup(
+          client: MockClient((_) async => jsonResponse('musicbrainz_196587737313')),
+          discogs: (_) async => fail('appel inutile'),
+        );
+        expect((await l.lookup('196587737313'))!.source, 'MusicBrainz');
+      });
+    });
+
     test('MusicBrainz occupé : une nouvelle tentative réussit', () async {
       var calls = 0;
       final l = lookupWith(

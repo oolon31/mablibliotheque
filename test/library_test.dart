@@ -30,6 +30,14 @@ void main() {
     expect(filterItems(items, query: 'tintin 1930').map((i) => i.title), ['Tintin au pays des Soviets']);
   });
 
+  test('un code-barres est trouvé avec ou sans zéro devant', () {
+    final item = items.first.copyWith(identifier: '889854495619', wishlist: false);
+    for (final code in ['889854495619', '0889854495619']) {
+      expect(filterItems([item], query: code), [item], reason: code);
+    }
+    expect(filterItems([item], query: '0889854495610'), isEmpty);
+  });
+
   test('collection et envies sont séparées', () {
     expect(filterItems(items).any((i) => i.wishlist), isFalse);
     expect(

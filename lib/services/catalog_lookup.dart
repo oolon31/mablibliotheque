@@ -68,10 +68,14 @@ class LookupException implements Exception {
 
 /// Recherche une fiche dans des bases publiques gratuites, sans clé d'API :
 /// Google Books et Open Library pour les livres et BD, MusicBrainz pour les disques.
+/// Discogs, qui demande une clé, est interrogé par le serveur (voir cloud/discogs.dart).
 class CatalogLookup {
-  CatalogLookup({http.Client? client}) : _client = client ?? http.Client();
+  CatalogLookup({http.Client? client, this.discogs}) : _client = client ?? http.Client();
 
   final http.Client _client;
+
+  /// Recherche d'un disque dans Discogs ; null si le service est indisponible.
+  final Future<Map<String, dynamic>?> Function(String code)? discogs;
   static const _headers = {
     'User-Agent': 'MaBibliotheque/1.0 (application personnelle Android)',
     'Accept': 'application/json',
@@ -88,8 +92,20 @@ class CatalogLookup {
     }
     // Boîte LEGO (préfixe connu) : pas la peine d'interroger les bases de disques.
     if (guessTypeFromCode(code) == ItemType.lego) return _video(code);
-    // Disques d'abord (les erreurs réseau remontent), puis films via UPCitemdb.
-    return await _music(code) ?? await _video(code);
+    // Disques d'abord : MusicBrainz, puis Discogs, qui connaît bien plus de vinyles. Films ensuite, via UPCitemdb.
+    LookupException? failure;
+    try {
+      final found = await _music(code);
+      if (found != null) return found;
+    } on LookupException catch (e) {
+      failure = e;
+    }
+    final json = await discogs?.call(code);
+    final found = json == null ? null : parseDiscogs(json);
+    if (found != null) return found;
+    // MusicBrainz n'a pas répondu : ne pas annoncer « rien trouvé ».
+    if (failure != null) throw failure;
+    return _video(code);
   }
 
   /// Films : UPCitemdb (essai gratuit, quota limité par adresse IP). Null si indisponible.
@@ -450,6 +466,55 @@ LookupResult? parseMusicBrainz(Map<String, dynamic> json, String code) {
     format: format,
     coverUrl: id == null ? null : 'https://coverartarchive.org/release/$id/front-500',
     source: 'MusicBrainz',
+  );
+}
+
+/// Réponse de la fonction « discogs » : la première édition vinyle, sinon le premier autre disque.
+LookupResult? parseDiscogs(Map<String, dynamic> json) {
+  List<String> strings(Object? v) => v is List ? v.whereType<String>().toList() : const [];
+  final results = json['results'];
+  if (results is! List) return null;
+  final releases = results
+      .whereType<Map>()
+      .where((r) => _str(r['title']).isNotEmpty)
+      // Les films sont laissés à UPCitemdb.
+      .where((r) => !strings(r['format']).any((f) => f == 'DVD' || f.startsWith('Blu-ray')))
+      .toList();
+  if (releases.isEmpty) return null;
+  final release = releases.firstWhere((r) => strings(r['format']).contains('Vinyl'), orElse: () => releases.first);
+
+  // Discogs écrit « Artiste - Titre », et distingue les homonymes par « (2) » ou « * ».
+  final full = _str(release['title']);
+  final dash = full.indexOf(' - ');
+  final artist = dash < 0 ? '' : full.substring(0, dash).replaceAll(RegExp(r'\s\(\d+\)|\*'), '').trim();
+
+  final formats = strings(release['format']);
+  final quantity = release['format_quantity'];
+  final discs = quantity is int ? quantity : 1;
+  var format = '';
+  if (formats.contains('Vinyl')) {
+    if (formats.contains('Box Set') || discs >= 3) {
+      format = 'Coffret';
+    } else if (formats.contains('7"')) {
+      format = '45 tours';
+    } else if (discs == 2) {
+      format = 'Double album';
+    } else if (formats.contains('LP')) {
+      format = '33 tours (LP)';
+    }
+  }
+  final cover = _str(release['cover_image']);
+  return LookupResult(
+    type: ItemType.vinyle,
+    title: dash < 0 ? full : full.substring(dash + 3).trim(),
+    creator: artist,
+    year: _year(release['year']),
+    publisher: strings(release['label']).firstOrNull ?? '',
+    genre: strings(release['genre']).firstOrNull ?? '',
+    format: format,
+    // « spacer.gif » : la fiche n'a pas d'image.
+    coverUrl: cover.isEmpty || cover.endsWith('spacer.gif') ? null : cover,
+    source: 'Discogs',
   );
 }
 

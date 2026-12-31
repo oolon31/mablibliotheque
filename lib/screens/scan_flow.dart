@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../cloud/discogs.dart';
 import '../cloud/lego_barcodes.dart';
 import '../models/item.dart';
 import '../services/barcode.dart';
@@ -33,7 +34,7 @@ Future<String?> scanCode(BuildContext context) =>
     Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const ScannerScreen()));
 
 Future<LookupOutcome> _fetch(String code) async {
-  final lookup = CatalogLookup();
+  final lookup = CatalogLookup(discogs: searchDiscogs);
   LookupResult? result;
   // Boîte Lego déjà vue (par vous ou par un autre utilisateur) : reconnue sans rien chercher en ligne.
   final known = await LegoBarcodes.resolve(code);
