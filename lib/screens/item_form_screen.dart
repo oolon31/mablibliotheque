@@ -9,16 +9,25 @@ import '../cloud/lego_barcodes.dart';
 import '../models/item.dart';
 import '../services/barcode.dart';
 import '../services/catalog_lookup.dart';
+import '../services/duplicates.dart';
 import '../services/lego_catalog.dart';
 import '../state/library.dart';
 import '../widgets/cover.dart';
 import '../widgets/item_tile.dart';
+import 'item_detail_screen.dart';
 import 'lego_search_screen.dart';
 import 'scan_flow.dart';
 
 /// Ajout (item == null) ou modification d'un objet.
 class ItemFormScreen extends StatefulWidget {
-  const ItemFormScreen({super.key, this.item, this.draft, this.initialType, this.initialWishlist = false});
+  const ItemFormScreen({
+    super.key,
+    this.item,
+    this.draft,
+    this.initialType,
+    this.initialWishlist = false,
+    this.acceptedDuplicateId,
+  });
 
   /// Objet à modifier ; null pour un ajout.
   final Item? item;
@@ -27,6 +36,9 @@ class ItemFormScreen extends StatefulWidget {
   final Item? draft;
   final ItemType? initialType;
   final bool initialWishlist;
+
+  /// Doublon déjà signalé au scan et accepté : on ne repose pas la question à l'enregistrement.
+  final int? acceptedDuplicateId;
 
   @override
   State<ItemFormScreen> createState() => _ItemFormScreenState();
@@ -43,6 +55,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   String? _coverPath;
   bool _saving = false;
   bool _saved = false;
+  late int? _acceptedDuplicateId = widget.acceptedDuplicateId;
 
   bool get _isNew => widget.item == null;
 
@@ -86,9 +99,27 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     super.dispose();
   }
 
+  /// Signale un doublon. Renvoie vrai si l'ajout peut continuer.
+  /// « Voir la fiche » s'ouvre par-dessus le formulaire : un retour en arrière retrouve la saisie.
+  Future<bool> _confirmDuplicate(DuplicateMatch? match) async {
+    if (match == null || match.item.id == _acceptedDuplicateId) return true;
+    final choice = await askDuplicate(context, match);
+    if (!mounted) return false;
+    if (choice == DuplicateChoice.addAnyway) {
+      _acceptedDuplicateId = match.item.id;
+      return true;
+    }
+    if (choice == DuplicateChoice.open) {
+      unawaited(
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: match.item.id!))),
+      );
+    }
+    return false;
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _saving = true);
     final library = LibraryScope.read(context);
     final hasSeries = _type.hasSeries;
     final data = Item(
@@ -112,6 +143,9 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       coverPath: _coverPath,
       createdAt: widget.item?.createdAt ?? DateTime.now(),
     );
+    if (_isNew && !await _confirmDuplicate(findDuplicate(library.items, data))) return;
+    if (!mounted) return;
+    setState(() => _saving = true);
     try {
       if (_isNew) {
         await library.add(data);
@@ -220,6 +254,11 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final code = await scanCode(context);
     if (code == null || !mounted) return;
+    if (_isNew) {
+      final existing = findByCode(LibraryScope.read(context).items, code);
+      final match = existing == null ? null : DuplicateMatch(existing, exact: true);
+      if (!await _confirmDuplicate(match) || !mounted) return;
+    }
     final outcome = await lookupWithProgress(context, code);
     if (outcome == null || !mounted) return;
     final d = draftFromLookup(code, outcome);

@@ -12,6 +12,8 @@ Téléchargez `apk/ma-bibliotheque-2.5.0.apk` sur votre téléphone Android et o
 
 - Collection, liste d'envies, prêts, statistiques
 - Ajout par scan de code-barres (livres, BD, vinyles, DVD, Blu-ray), avec recherche automatique de la fiche
+- Alerte de doublon à l'ajout, au scan comme à la saisie manuelle (même code, ou même titre et auteur)
+- Liste des doublons déjà présents (menu ⋮, « Voir les doublons »)
 - Code non reconnu : recherche du livre par titre et auteur
 - Types : vinyles, livres, BD, DVD, Blu-ray, Lego (numéro de set, thème, nombre de pièces)
 - Lego : mémoire partagée des codes-barres (un code relié une fois à un set est reconnu au scan suivant, par tous les utilisateurs)

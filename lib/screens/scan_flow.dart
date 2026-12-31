@@ -4,6 +4,7 @@ import '../cloud/lego_barcodes.dart';
 import '../models/item.dart';
 import '../services/barcode.dart';
 import '../services/catalog_lookup.dart';
+import '../services/duplicates.dart';
 import '../services/lego_catalog.dart';
 import '../state/library.dart';
 import '../widgets/cover.dart';
@@ -130,11 +131,11 @@ Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
   final code = await scanCode(context);
   if (code == null || !context.mounted) return;
 
-  final existing = library.items.where((i) => i.identifier.isNotEmpty && sameCode(i.identifier, code)).firstOrNull;
+  final existing = findByCode(library.items, code);
   if (existing != null) {
-    final choice = await _askDuplicate(context, existing);
+    final choice = await askDuplicate(context, DuplicateMatch(existing, exact: true));
     if (choice == null || !context.mounted) return;
-    if (choice == _Duplicate.open) {
+    if (choice == DuplicateChoice.open) {
       nav.push(MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: existing.id!)));
       return;
     }
@@ -182,7 +183,10 @@ Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
 
   nav.push(
     MaterialPageRoute<void>(
-      builder: (_) => ItemFormScreen(draft: draftFromLookup(finalCode, outcome!, wishlist: wishlist)),
+      builder: (_) => ItemFormScreen(
+        draft: draftFromLookup(finalCode, outcome!, wishlist: wishlist),
+        acceptedDuplicateId: existing?.id,
+      ),
     ),
   );
   messenger.showSnackBar(SnackBar(content: Text(outcome.message()), duration: const Duration(seconds: 5)));
@@ -219,28 +223,50 @@ Future<bool?> _askTitleSearch(BuildContext context) => showDialog<bool>(
   ),
 );
 
-enum _Duplicate { open, addAnyway }
+enum DuplicateChoice { open, addAnyway }
 
-Future<_Duplicate?> _askDuplicate(BuildContext context, Item existing) {
+/// Prévient que l'objet existe déjà. Renvoie null si l'utilisateur ferme la fenêtre sans choisir.
+Future<DuplicateChoice?> askDuplicate(BuildContext context, DuplicateMatch match) {
+  final existing = match.item;
   final where = existing.wishlist ? 'dans votre liste d\'envies' : 'dans votre collection';
-  return showDialog<_Duplicate>(
+  final details = [
+    existing.creator,
+    existing.seriesLabel,
+    if (existing.year != null) '${existing.year}',
+  ].where((s) => s.isNotEmpty).join(' · ');
+  return showDialog<DuplicateChoice>(
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.info_outline),
-      title: const Text('Vous l\'avez déjà'),
+      title: Text(
+        !match.exact
+            ? 'Déjà enregistré ?'
+            : existing.wishlist
+            ? 'Déjà dans vos envies'
+            : 'Vous l\'avez déjà',
+      ),
       content: Row(
         children: [
           Cover(item: existing, width: 48),
           const SizedBox(width: 16),
-          Expanded(child: Text('« ${existing.title} » est déjà $where.')),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('« ${existing.title} » est déjà $where.'),
+                if (details.isNotEmpty) Text(details, style: Theme.of(ctx).textTheme.bodySmall),
+              ],
+            ),
+          ),
         ],
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(ctx, _Duplicate.addAnyway),
-          child: const Text('Ajouter un exemplaire'),
+          onPressed: () => Navigator.pop(ctx, DuplicateChoice.addAnyway),
+          child: Text(existing.wishlist ? 'Ajouter quand même' : 'Ajouter un exemplaire'),
         ),
-        FilledButton(onPressed: () => Navigator.pop(ctx, _Duplicate.open), child: const Text('Voir la fiche')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, DuplicateChoice.open), child: const Text('Voir la fiche')),
       ],
     ),
   );

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../cloud/session.dart';
 import '../state/library.dart';
 import 'backup_flow.dart';
+import 'duplicates_screen.dart';
 import 'item_form_screen.dart';
 import 'item_list_page.dart';
 import 'loans_page.dart';
@@ -139,6 +140,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
+              PopupMenuItem(
+                value: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DuplicatesScreen())),
+                child: const ListTile(
+                  leading: Icon(Icons.content_copy),
+                  title: Text('Voir les doublons'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
               PopupMenuItem(
                 value: () => exportBackup(context),
                 child: const ListTile(
