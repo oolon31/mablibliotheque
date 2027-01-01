@@ -11,11 +11,13 @@ import '../services/barcode.dart';
 import '../services/catalog_lookup.dart';
 import '../services/duplicates.dart';
 import '../services/lego_catalog.dart';
+import '../services/online_search.dart';
 import '../state/library.dart';
 import '../widgets/cover.dart';
 import '../widgets/item_tile.dart';
 import 'item_detail_screen.dart';
 import 'lego_search_screen.dart';
+import 'online_search_screen.dart';
 import 'scan_flow.dart';
 
 /// Ajout (item == null) ou modification d'un objet.
@@ -27,6 +29,7 @@ class ItemFormScreen extends StatefulWidget {
     this.initialType,
     this.initialWishlist = false,
     this.acceptedDuplicateId,
+    this.onlineSearch,
   });
 
   /// Objet à modifier ; null pour un ajout.
@@ -39,6 +42,9 @@ class ItemFormScreen extends StatefulWidget {
 
   /// Doublon déjà signalé au scan et accepté : on ne repose pas la question à l'enregistrement.
   final int? acceptedDuplicateId;
+
+  /// Remplacé dans les tests.
+  final OnlineSearch? onlineSearch;
 
   @override
   State<ItemFormScreen> createState() => _ItemFormScreenState();
@@ -111,8 +117,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     }
     if (choice == DuplicateChoice.open) {
       unawaited(
-        Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: match.item.id!))),
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemDetailScreen(itemId: match.item.id!))),
       );
     }
     return false;
@@ -249,6 +254,65 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     }
   }
 
+  /// Ce que la dernière recherche en ligne a rempli : un autre choix peut le remplacer, pas la saisie de l'utilisateur.
+  final _filled = <TextEditingController, String>{};
+  String? _filledCover;
+  String _filledFormat = '';
+  int _onlinePick = 0;
+
+  /// Cherche par titre et auteur dans les bases en ligne et remplit la fiche avec le résultat choisi.
+  Future<void> _searchOnline() async {
+    final hit = await Navigator.of(context).push<SearchHit>(
+      MaterialPageRoute(
+        builder: (_) => OnlineSearchScreen(
+          type: _type,
+          initialTitle: _title.text.trim(),
+          initialCreator: _creator.text.trim(),
+          search: widget.onlineSearch,
+        ),
+      ),
+    );
+    if (hit == null || !mounted) return;
+    final r = hit.result;
+    void fill(TextEditingController c, String v) {
+      if (c.text.trim().isNotEmpty && c.text != _filled[c]) return;
+      c.text = v;
+      _filled[c] = v;
+    }
+
+    setState(() {
+      _type = r.type;
+      if (!_type.formats.contains(_format)) _format = '';
+      // Le titre et l'auteur ont servi à chercher : la fiche choisie en donne la forme exacte.
+      _title.text = _filled[_title] = r.title;
+      if (r.creator.isNotEmpty) {
+        _creator.text = _filled[_creator] = r.creator;
+      } else {
+        fill(_creator, '');
+      }
+      fill(_year, r.year?.toString() ?? '');
+      fill(_publisher, r.publisher);
+      fill(_series, r.series);
+      fill(_volume, r.volume);
+      fill(_genre, r.genre);
+      fill(_identifier, hit.code);
+      if (_format.isEmpty || _format == _filledFormat) {
+        _format = _filledFormat = _type.formats.contains(r.format) ? r.format : '';
+      }
+    });
+    if (_coverPath != null && _coverPath != _filledCover) return;
+    final before = _coverPath;
+    final pick = ++_onlinePick;
+    final path = await downloadCover(CatalogLookup(), r, hit.code);
+    // Entre-temps, le formulaire a pu être fermé, une photo ou une autre fiche choisie.
+    if (mounted && pick == _onlinePick && _coverPath == before) {
+      _filledCover = path;
+      _setCover(path);
+    } else {
+      await deleteCoverFile(path);
+    }
+  }
+
   /// Lit un code-barres et complète les champs encore vides avec la fiche trouvée.
   Future<void> _scanIntoForm() async {
     final messenger = ScaffoldMessenger.of(context);
@@ -361,14 +425,12 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                   onPressed: _scanIntoForm,
                 ),
               ],
-              if (_type.usesPieces) ...[
-                gap,
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.search),
-                  label: const Text('Chercher un set Lego'),
-                  onPressed: _searchLego,
-                ),
-              ],
+              gap,
+              OutlinedButton.icon(
+                icon: const Icon(Icons.search),
+                label: Text(_type.usesPieces ? 'Chercher un set Lego' : 'Chercher en ligne'),
+                onPressed: _type.usesPieces ? _searchLego : _searchOnline,
+              ),
               gap,
               TextFormField(
                 controller: _title,

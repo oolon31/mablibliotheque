@@ -119,19 +119,6 @@ class CatalogLookup {
     }
   }
 
-  /// Recherche par titre et auteur (Open Library). Sert quand le code-barres n'est pas reconnu.
-  Future<List<TitleMatch>> searchTitles(String title, {String author = ''}) async {
-    final params = {
-      'title': title.trim(),
-      if (author.trim().isNotEmpty) 'author': author.trim(),
-      'limit': '12',
-      'fields': 'title,author_name,first_publish_year,publisher,isbn',
-    };
-    final url = Uri.https('openlibrary.org', '/search.json', params).toString();
-    final json = await _getJson(url);
-    return json == null ? const [] : parseOpenLibrarySearch(json);
-  }
-
   Future<LookupResult?> _book(String isbn) async {
     // Les bases sont interrogées en parallèle puis combinées ; une base en panne est ignorée.
     final results = await Future.wait<LookupResult?>([
@@ -179,6 +166,15 @@ class CatalogLookup {
 
   /// Délai avant une nouvelle tentative quand un serveur est surchargé (modifiable pour les tests).
   Duration retryDelay = const Duration(milliseconds: 1500);
+
+  /// Réponse JSON d'une base publique ; null si elle répond par une erreur. Sert aussi à la recherche à la main.
+  Future<Map<String, dynamic>?> fetchJson(String url) => _getJson(url);
+
+  /// Notices de la BnF répondant à une requête (voir bnf.dart).
+  Future<List<BnfNotice>> fetchBnf(String query, {int limit = 20}) async {
+    final res = await _get(bnfSearchUrl(query, limit: limit), accept: 'application/xml');
+    return res == null ? const [] : parseBnf(utf8.decode(res.bodyBytes));
+  }
 
   Future<Map<String, dynamic>?> _getJson(String url, {bool retry = true}) async {
     final res = await _get(Uri.parse(url), retry: retry);
@@ -455,18 +451,23 @@ LookupResult? parseMusicBrainz(Map<String, dynamic> json, String code) {
       .where((r) => r['barcode'] is String && sameCode(r['barcode'] as String, code))
       .toList();
   if (releases.isEmpty) return null;
+  return musicBrainzRelease(releases.firstWhere(isVinylRelease, orElse: () => releases.first));
+}
 
-  List<String> formats(Map r) =>
-      (r['media'] as List? ?? const []).whereType<Map>().map((m) => '${m['format'] ?? ''}').toList();
-  final release = releases.firstWhere((r) => formats(r).any((f) => f.contains('Vinyl')), orElse: () => releases.first);
+List<String> _mediaFormats(Map release) =>
+    (release['media'] as List? ?? const []).whereType<Map>().map((m) => '${m['format'] ?? ''}').toList();
 
+bool isVinylRelease(Map release) => _mediaFormats(release).any((f) => f.contains('Vinyl'));
+
+/// Une édition de MusicBrainz → fiche.
+LookupResult musicBrainzRelease(Map release) {
   final credits = (release['artist-credit'] as List? ?? const []).whereType<Map>();
   final artist = credits.map((c) => '${_str(c['name'])}${c['joinphrase'] ?? ''}').join().trim();
   final labels = (release['label-info'] as List? ?? const [])
       .whereType<Map>()
       .map((l) => _str((l['label'] as Map?)?['name']))
       .where((n) => n.isNotEmpty);
-  final media = formats(release);
+  final media = _mediaFormats(release);
   var format = '';
   if (media.any((f) => f.contains('7"'))) {
     format = '45 tours';
@@ -492,24 +493,34 @@ LookupResult? parseMusicBrainz(Map<String, dynamic> json, String code) {
 
 /// Réponse de la fonction « discogs » : la première édition vinyle, sinon le premier autre disque.
 LookupResult? parseDiscogs(Map<String, dynamic> json) {
-  List<String> strings(Object? v) => v is List ? v.whereType<String>().toList() : const [];
+  final releases = discogsReleases(json);
+  if (releases.isEmpty) return null;
+  return discogsRelease(
+    releases.firstWhere((r) => _strings(r['format']).contains('Vinyl'), orElse: () => releases.first),
+  );
+}
+
+List<String> _strings(Object? v) => v is List ? v.whereType<String>().toList() : const [];
+
+/// Les disques d'une réponse de la fonction « discogs ». Les films sont laissés à UPCitemdb.
+List<Map> discogsReleases(Map<String, dynamic> json) {
   final results = json['results'];
-  if (results is! List) return null;
-  final releases = results
+  if (results is! List) return const [];
+  return results
       .whereType<Map>()
       .where((r) => _str(r['title']).isNotEmpty)
-      // Les films sont laissés à UPCitemdb.
-      .where((r) => !strings(r['format']).any((f) => f == 'DVD' || f.startsWith('Blu-ray')))
+      .where((r) => !_strings(r['format']).any((f) => f == 'DVD' || f.startsWith('Blu-ray')))
       .toList();
-  if (releases.isEmpty) return null;
-  final release = releases.firstWhere((r) => strings(r['format']).contains('Vinyl'), orElse: () => releases.first);
+}
 
+/// Un disque de Discogs → fiche.
+LookupResult discogsRelease(Map release) {
   // Discogs écrit « Artiste - Titre », et distingue les homonymes par « (2) » ou « * ».
   final full = _str(release['title']);
   final dash = full.indexOf(' - ');
   final artist = dash < 0 ? '' : full.substring(0, dash).replaceAll(RegExp(r'\s\(\d+\)|\*'), '').trim();
 
-  final formats = strings(release['format']);
+  final formats = _strings(release['format']);
   final quantity = release['format_quantity'];
   final discs = quantity is int ? quantity : 1;
   var format = '';
@@ -530,8 +541,8 @@ LookupResult? parseDiscogs(Map<String, dynamic> json) {
     title: dash < 0 ? full : full.substring(dash + 3).trim(),
     creator: artist,
     year: yearFrom(release['year']),
-    publisher: strings(release['label']).firstOrNull ?? '',
-    genre: strings(release['genre']).firstOrNull ?? '',
+    publisher: _strings(release['label']).firstOrNull ?? '',
+    genre: _strings(release['genre']).firstOrNull ?? '',
     format: format,
     // « spacer.gif » : la fiche n'a pas d'image.
     coverUrl: cover.isEmpty || cover.endsWith('spacer.gif') ? null : cover,
@@ -540,30 +551,7 @@ LookupResult? parseDiscogs(Map<String, dynamic> json) {
 }
 
 // ---------------------------------------------------------------------------
-// Films (UPCitemdb) et recherche par titre (Open Library).
-
-/// Résultat d'une recherche par titre, à choisir par l'utilisateur.
-class TitleMatch {
-  const TitleMatch({required this.title, this.creator = '', this.year, this.publisher = '', this.isbn});
-
-  final String title;
-  final String creator;
-  final int? year;
-  final String publisher;
-
-  /// ISBN-13 de cette édition, s'il existe.
-  final String? isbn;
-
-  /// Une fiche « livre » à partir de ce résultat.
-  LookupResult toLookup() => LookupResult(
-    type: ItemType.livre,
-    title: title,
-    creator: creator,
-    year: year,
-    publisher: publisher,
-    source: 'Open Library (recherche par titre)',
-  );
-}
+// Films (UPCitemdb).
 
 /// Retire les mentions de format du titre : « Dune [Blu-ray] + DVD » → « Dune ».
 String cleanVideoTitle(String raw) {
@@ -613,35 +601,4 @@ LookupResult? parseUpcItemDb(Map<String, dynamic> json, String code) {
     coverUrl: cover,
     source: 'UPCitemdb',
   );
-}
-
-/// Réponse Open Library (recherche) : une entrée par œuvre ou édition.
-List<TitleMatch> parseOpenLibrarySearch(Map<String, dynamic> json) {
-  final docs = json['docs'];
-  if (docs is! List) return const [];
-  final out = <TitleMatch>[];
-  for (final d in docs.whereType<Map>()) {
-    final title = _str(d['title']);
-    if (title.isEmpty) continue;
-    final authors = d['author_name'];
-    final publishers = d['publisher'];
-    out.add(
-      TitleMatch(
-        title: title,
-        creator: authors is List ? authors.whereType<String>().map(composeAccents).join(', ') : '',
-        year: d['first_publish_year'] as int?,
-        publisher: publishers is List && publishers.isNotEmpty ? _str(publishers.first) : '',
-        isbn: _pickIsbn13(d['isbn']),
-      ),
-    );
-  }
-  return out;
-}
-
-/// Premier ISBN-13 valide de la liste, de préférence un 978 (livre imprimé).
-String? _pickIsbn13(Object? isbns) {
-  if (isbns is! List) return null;
-  final valid = isbns.whereType<String>().map(normalizeCode).where(isIsbn).toList();
-  if (valid.isEmpty) return null;
-  return valid.firstWhere((c) => c.startsWith('978'), orElse: () => valid.first);
 }

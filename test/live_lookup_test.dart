@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ma_bibliotheque/models/item.dart';
 import 'package:ma_bibliotheque/services/catalog_lookup.dart';
+import 'package:ma_bibliotheque/services/online_search.dart';
 
 class _ProxyOverrides extends HttpOverrides {
   @override
@@ -43,4 +44,24 @@ void main() {
     // ignore: avoid_print
     print('couverture : ${bytes?.length} octets');
   }, skip: !live);
+
+  // Recherche à la main (Discogs, qui demande un compte, n'est pas interrogé ici).
+  for (final (type, title, creator, expected) in [
+    (ItemType.livre, 'petit prince', 'Saint-Exupéry', 'prince'),
+    (ItemType.bd, 'marché sur la lune', 'Hergé', 'lune'),
+    (ItemType.vinyle, 'Discovery', 'Daft Punk', 'discovery'),
+    (ItemType.dvd, 'Intouchables', '', 'intouchables'),
+    (ItemType.bluray, 'Dune', 'Denis Villeneuve', 'dune'),
+  ]) {
+    test('recherche à la main : $title', () async {
+      final hits = await OnlineSearch().search(type, title: title, creator: creator);
+      for (final h in hits.take(5)) {
+        final r = h.result;
+        // ignore: avoid_print
+        print('${r.title} | ${r.creator} | ${r.year} | ${r.publisher} | ${h.code} | ${r.source} | ${r.coverUrl}');
+      }
+      expect(hits, isNotEmpty);
+      expect(hits.first.result.title.toLowerCase(), contains(expected));
+    }, skip: !live);
+  }
 }

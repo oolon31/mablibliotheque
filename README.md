@@ -16,7 +16,8 @@ Téléchargez `apk/ma-bibliotheque-2.5.0.apk` sur votre téléphone Android et o
 - Liste des doublons déjà présents (menu ⋮, « Voir les doublons »)
 - Vinyles : recherche dans MusicBrainz, puis dans Discogs
 - Livres et BD : recherche dans le catalogue de la BnF, Google Books et Open Library
-- Code non reconnu : recherche du livre par titre et auteur
+- Recherche en ligne à la main, par titre, auteur, artiste ou réalisateur (bouton « Chercher en ligne » à l'ajout, ou après un code non reconnu) :
+  livres et BD dans la BnF et Open Library, vinyles dans MusicBrainz et Discogs, DVD et Blu-ray dans Wikidata
 - Types : vinyles, livres, BD, DVD, Blu-ray, Lego (numéro de set, thème, nombre de pièces)
 - Lego : mémoire partagée des codes-barres (un code relié une fois à un set est reconnu au scan suivant, par tous les utilisateurs)
 - Statistiques : nombre d'utilisateurs et occupation de la base et du stockage du serveur
@@ -69,6 +70,11 @@ Les fiches signalées « BnF » proviennent du catalogue général de la
 
 Cette application utilise l'API de Discogs, mais n'est ni affiliée à Discogs, ni parrainée ou approuvée par Discogs.
 Les fiches signalées « Discogs » contiennent des données fournies par [Discogs](https://www.discogs.com/).
+
+## Données des films
+
+Les fiches signalées « Wikidata » proviennent de [Wikidata](https://www.wikidata.org/) (domaine public, CC0).
+Les affiches sont celles de Wikipédia en anglais ; elles appartiennent à leurs auteurs et ne sont pas incluses dans l'application.
 
 ## Données Lego
 

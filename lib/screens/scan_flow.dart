@@ -7,13 +7,14 @@ import '../services/barcode.dart';
 import '../services/catalog_lookup.dart';
 import '../services/duplicates.dart';
 import '../services/lego_catalog.dart';
+import '../services/online_search.dart';
 import '../state/library.dart';
 import '../widgets/cover.dart';
 import 'item_detail_screen.dart';
 import 'item_form_screen.dart';
 import 'lego_search_screen.dart';
+import 'online_search_screen.dart';
 import 'scanner_screen.dart';
-import 'title_search_screen.dart';
 
 /// Résultat d'une recherche : la fiche (si trouvée), la couverture téléchargée, et un message.
 class LookupOutcome {
@@ -49,21 +50,26 @@ Future<LookupOutcome> _fetch(String code) async {
     // Réponse inattendue d'un serveur : on ne bloque pas l'ajout pour autant.
     return const LookupOutcome(error: 'réponse illisible du serveur');
   }
+  return LookupOutcome(result: result, coverPath: await downloadCover(lookup, result, code));
+}
+
+/// Télécharge la couverture de la fiche, ou celle d'Open Library pour un livre. Null si aucune n'est disponible.
+Future<String?> downloadCover(CatalogLookup lookup, LookupResult? result, String code) async {
   final candidates = [
     if (result?.coverUrl != null) result!.coverUrl!,
     if (isIsbn(code)) 'https://covers.openlibrary.org/b/isbn/$code-L.jpg?default=false',
   ];
-  String? coverPath;
   for (final url in candidates) {
     final bytes = await lookup.downloadImage(url);
     if (bytes != null) {
       try {
-        coverPath = await saveCoverBytes(bytes);
-      } catch (_) {}
-      break;
+        return await saveCoverBytes(bytes);
+      } catch (_) {
+        return null;
+      }
     }
   }
-  return LookupOutcome(result: result, coverPath: coverPath);
+  return null;
 }
 
 /// Cherche la fiche en affichant une fenêtre d'attente. Renvoie null si l'utilisateur annule.
@@ -144,7 +150,6 @@ Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
 
   var outcome = await lookupWithProgress(context, code);
   if (outcome == null || !context.mounted) return;
-  var finalCode = code;
 
   // Boîte LEGO non reconnue : chercher le set par son numéro (imprimé sur la boîte).
   if (outcome.result == null && outcome.error == null && guessTypeFromCode(code) == ItemType.lego) {
@@ -161,22 +166,19 @@ Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
 
   if (!context.mounted) return;
 
-  // Livre : code non reconnu, proposer une recherche par titre et auteur.
-  if (outcome.result == null && outcome.error == null && isIsbn(code)) {
+  // Code non reconnu : proposer une recherche par titre et auteur.
+  if (outcome.result == null && outcome.error == null && guessTypeFromCode(code) != ItemType.lego) {
     final wantSearch = await _askTitleSearch(context);
     if (wantSearch == true && context.mounted) {
-      final picked = await nav.push<TitleMatch>(MaterialPageRoute(builder: (_) => const TitleSearchScreen()));
-      if (picked != null) {
-        final isbn = picked.isbn;
-        String? cover;
-        if (isbn != null) {
-          final bytes = await CatalogLookup().downloadImage(
-            'https://covers.openlibrary.org/b/isbn/$isbn-L.jpg?default=false',
-          );
-          if (bytes != null) cover = await saveCoverBytes(bytes);
-        }
-        finalCode = isbn ?? code;
-        outcome = LookupOutcome(result: picked.toLookup(), coverPath: cover);
+      final hit = await nav.push<SearchHit>(
+        MaterialPageRoute(builder: (_) => OnlineSearchScreen(type: guessTypeFromCode(code))),
+      );
+      if (hit != null) {
+        // Le code scanné est gardé : c'est celui de l'objet, et il sera reconnu au prochain scan.
+        outcome = LookupOutcome(
+          result: hit.result,
+          coverPath: await downloadCover(CatalogLookup(), hit.result, hit.code),
+        );
       }
     }
   }
@@ -185,7 +187,7 @@ Future<void> scanAndAdd(BuildContext context, {bool wishlist = false}) async {
   nav.push(
     MaterialPageRoute<void>(
       builder: (_) => ItemFormScreen(
-        draft: draftFromLookup(finalCode, outcome!, wishlist: wishlist),
+        draft: draftFromLookup(code, outcome!, wishlist: wishlist),
         acceptedDuplicateId: existing?.id,
       ),
     ),
@@ -214,9 +216,7 @@ Future<bool?> _askTitleSearch(BuildContext context) => showDialog<bool>(
   builder: (ctx) => AlertDialog(
     icon: const Icon(Icons.manage_search),
     title: const Text('Code non reconnu'),
-    content: const Text(
-      'Aucune fiche n\'existe pour ce code. Voulez-vous chercher le livre par son titre et son auteur ?',
-    ),
+    content: const Text('Aucune fiche n\'existe pour ce code. Voulez-vous la chercher par titre, auteur ou artiste ?'),
     actions: [
       TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Saisir à la main')),
       FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Chercher par titre')),

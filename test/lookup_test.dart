@@ -292,9 +292,9 @@ void main() {
   });
 }
 
-// Films et recherche par titre.
+// Films.
 void videoAndTitleTests() {
-  group('films (UPCitemdb) et recherche par titre', () {
+  group('films (UPCitemdb)', () {
     test('un Blu-ray est reconnu, son titre est nettoyé des mentions de format', () {
       final json = {
         'code': 'OK',
@@ -335,15 +335,6 @@ void videoAndTitleTests() {
       expect(parseUpcItemDb({'items': []}, '1'), isNull);
     });
 
-    test('recherche par titre : résultats Open Library réels, ISBN-13 retenu', () {
-      final matches = parseOpenLibrarySearch(fixture('openlibrary_search_lune'));
-      expect(matches, isNotEmpty);
-      final tintin = matches.firstWhere((m) => m.isbn == '9782203001169', orElse: () => matches.first);
-      expect(tintin.title.toLowerCase(), contains('lune'));
-      expect(tintin.creator, contains('Hergé'));
-      expect(matches.every((m) => m.isbn == null || isIsbn(m.isbn!)), isTrue);
-    });
-
     test('un set LEGO est reconnu avec son nombre de pièces, sans le mot LEGO dans le titre', () {
       final r = parseUpcItemDb({
         'items': [
@@ -371,14 +362,6 @@ void videoAndTitleTests() {
       }
       expect(guessTypeFromCode('9782070360024'), ItemType.livre);
       expect(guessTypeFromCode('196587737313'), ItemType.vinyle);
-    });
-
-    test('un résultat de recherche devient une fiche livre prête à enregistrer', () {
-      const m = TitleMatch(title: 'On a marché sur la lune', creator: 'Hergé', year: 1954, isbn: '9782203001169');
-      final r = m.toLookup();
-      expect(r.type, ItemType.livre);
-      expect(r.creator, 'Hergé');
-      expect(r.year, 1954);
     });
   });
 }
