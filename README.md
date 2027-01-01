@@ -15,6 +15,7 @@ Téléchargez `apk/ma-bibliotheque-2.5.0.apk` sur votre téléphone Android et o
 - Alerte de doublon à l'ajout, au scan comme à la saisie manuelle (même code, ou même titre et auteur)
 - Liste des doublons déjà présents (menu ⋮, « Voir les doublons »)
 - Vinyles : recherche dans MusicBrainz, puis dans Discogs
+- Livres et BD : recherche dans le catalogue de la BnF, Google Books et Open Library
 - Code non reconnu : recherche du livre par titre et auteur
 - Types : vinyles, livres, BD, DVD, Blu-ray, Lego (numéro de set, thème, nombre de pièces)
 - Lego : mémoire partagée des codes-barres (un code relié une fois à un set est reconnu au scan suivant, par tous les utilisateurs)
@@ -58,6 +59,11 @@ Les règles d'accès se testent sur PostgreSQL local, sans toucher au serveur r�
 ## Licence
 
 Projet distribué sous licence MIT : voir le fichier `LICENSE`.
+
+## Données de la BnF
+
+Les fiches signalées « BnF » proviennent du catalogue général de la
+[Bibliothèque nationale de France](https://catalogue.bnf.fr/), sous Licence Ouverte de l'État.
 
 ## Données Discogs
 

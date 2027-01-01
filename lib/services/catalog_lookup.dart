@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/item.dart';
 import 'barcode.dart';
+import 'bnf.dart';
 
 /// Fiche trouvée en ligne à partir d'un code-barres.
 class LookupResult {
@@ -67,7 +68,7 @@ class LookupException implements Exception {
 }
 
 /// Recherche une fiche dans des bases publiques gratuites, sans clé d'API :
-/// Google Books et Open Library pour les livres et BD, MusicBrainz pour les disques.
+/// BnF, Google Books et Open Library pour les livres et BD, MusicBrainz pour les disques.
 /// Discogs, qui demande une clé, est interrogé par le serveur (voir cloud/discogs.dart).
 class CatalogLookup {
   CatalogLookup({http.Client? client, this.discogs}) : _client = client ?? http.Client();
@@ -132,18 +133,30 @@ class CatalogLookup {
   }
 
   Future<LookupResult?> _book(String isbn) async {
-    // Les deux bases sont interrogées en parallèle puis combinées.
-    final results = await Future.wait([
-      _getJson('https://www.googleapis.com/books/v1/volumes?q=isbn:$isbn')
-          .then((j) => j == null ? null : parseGoogleBooks(j), onError: (Object _) => null),
+    // Les bases sont interrogées en parallèle puis combinées ; une base en panne est ignorée.
+    final results = await Future.wait<LookupResult?>([
+      _bnf(isbn).catchError((Object _) => null),
+      // Sans clé, Google refuse souvent toute requête (429, quota épuisé) : inutile de réessayer.
+      _getJson(
+        'https://www.googleapis.com/books/v1/volumes?q=isbn:$isbn',
+        retry: false,
+      ).then((j) => j == null ? null : parseGoogleBooks(j), onError: (Object _) => null),
       _getJson('https://openlibrary.org/api/books?bibkeys=ISBN:$isbn&format=json&jscmd=data')
           .then((j) => j == null ? null : parseOpenLibrary(j), onError: (Object _) => null),
     ]);
-    final merged = mergeBookResults(results[0], results[1]);
+    final merged = mergeBookResults(results[0], mergeBookResults(results[1], results[2]));
     if (merged != null) return merged;
     // Aucune fiche : était-ce faute de réseau ?
     await _checkConnectivity();
     return null;
+  }
+
+  /// Catalogue de la BnF : reçoit tous les livres publiés en France (dépôt légal).
+  Future<LookupResult?> _bnf(String isbn) async {
+    final res = await _get(bnfIsbnUrl(isbn), accept: 'application/xml');
+    if (res == null) return null;
+    final notices = parseBnf(utf8.decode(res.bodyBytes));
+    return notices.where((n) => n.isbns.contains(isbn)).firstOrNull?.result;
   }
 
   Future<LookupResult?> _music(String code) async {
@@ -168,9 +181,17 @@ class CatalogLookup {
   Duration retryDelay = const Duration(milliseconds: 1500);
 
   Future<Map<String, dynamic>?> _getJson(String url, {bool retry = true}) async {
+    final res = await _get(Uri.parse(url), retry: retry);
+    if (res == null) return null;
+    final body = jsonDecode(utf8.decode(res.bodyBytes));
+    return body is Map<String, dynamic> ? body : null;
+  }
+
+  /// Renvoie null si le serveur répond autre chose que 200.
+  Future<http.Response?> _get(Uri url, {bool retry = true, String accept = 'application/json'}) async {
     final http.Response res;
     try {
-      res = await _client.get(Uri.parse(url), headers: _headers).timeout(_timeout);
+      res = await _client.get(url, headers: {..._headers, 'Accept': accept}).timeout(_timeout);
     } on TimeoutException {
       throw const LookupException('le serveur ne répond pas');
     } catch (_) {
@@ -180,13 +201,11 @@ class CatalogLookup {
     if (res.statusCode == 503 || res.statusCode == 429) {
       if (retry) {
         await Future<void>.delayed(retryDelay);
-        return _getJson(url, retry: false);
+        return _get(url, retry: false, accept: accept);
       }
       throw const LookupException('serveur occupé, réessayez dans un instant');
     }
-    if (res.statusCode != 200) return null;
-    final body = jsonDecode(utf8.decode(res.bodyBytes));
-    return body is Map<String, dynamic> ? body : null;
+    return res.statusCode == 200 ? res : null;
   }
 
   /// Télécharge une image ; renvoie ses octets, ou null si indisponible.
@@ -232,7 +251,8 @@ String composeAccents(String s) {
   return out.toString();
 }
 
-int? _year(Object? date) {
+/// Première année plausible d'une date libre (« DL 2017 » → 2017).
+int? yearFrom(Object? date) {
   final m = RegExp(r'\b(1[5-9]\d\d|20\d\d)\b').firstMatch('${date ?? ''}');
   return m == null ? null : int.parse(m.group(1)!);
 }
@@ -278,7 +298,7 @@ bool _hasComicSubject(Iterable<String> subjects) => subjects
           s.contains('manga'),
     );
 
-bool _isBdPublisher(String publisher) {
+bool isBdPublisher(String publisher) {
   final p = publisher.toLowerCase();
   return _bdPublishers.any(p.contains);
 }
@@ -346,12 +366,12 @@ LookupResult? parseGoogleBooks(Map<String, dynamic> json) {
   // Google renvoie des liens http, et « edge=curl » ajoute un effet de page cornée.
   cover = cover?.replaceFirst('http://', 'https://').replaceAll('&edge=curl', '');
   // Les catégories Google Books décrivent cette édition précise : on peut s'y fier.
-  final isBd = _hasComicSubject(categories) || _isBdPublisher(publisher);
+  final isBd = _hasComicSubject(categories) || isBdPublisher(publisher);
   var result = LookupResult(
     type: isBd ? ItemType.bd : ItemType.livre,
     title: title,
     creator: authors,
-    year: _year(info['publishedDate']),
+    year: yearFrom(info['publishedDate']),
     publisher: publisher,
     genre: isBd ? '' : _genreFrom(categories),
     coverUrl: cover,
@@ -389,12 +409,12 @@ LookupResult? parseOpenLibrary(Map<String, dynamic> json) {
   // a « Comics & graphic novels » à cause d'une adaptation) : un sujet BD ne suffit que pour
   // un ouvrage court.
   final pages = book['number_of_pages'];
-  final isBd = _isBdPublisher(publisher) || (_hasComicSubject(subjects) && pages is int && pages > 0 && pages <= 120);
+  final isBd = isBdPublisher(publisher) || (_hasComicSubject(subjects) && pages is int && pages > 0 && pages <= 120);
   var result = LookupResult(
     type: isBd ? ItemType.bd : ItemType.livre,
     title: title,
     creator: authors,
-    year: _year(book['publish_date']),
+    year: yearFrom(book['publish_date']),
     publisher: publisher,
     series: series,
     coverUrl: (cover?['large'] ?? cover?['medium']) as String?,
@@ -407,23 +427,24 @@ LookupResult? parseOpenLibrary(Map<String, dynamic> json) {
   return result;
 }
 
-/// Combine les deux sources : Google Books en priorité, Open Library pour compléter.
-LookupResult? mergeBookResults(LookupResult? google, LookupResult? openLibrary) {
-  if (google == null) return openLibrary;
-  if (openLibrary == null) return google;
+/// Combine deux fiches : la première en priorité, la seconde pour compléter.
+/// Exception : la couverture de la seconde est préférée.
+LookupResult? mergeBookResults(LookupResult? first, LookupResult? second) {
+  if (first == null) return second;
+  if (second == null) return first;
   String pick(String a, String b) => a.isNotEmpty ? a : b;
-  final isBd = google.type == ItemType.bd || openLibrary.type == ItemType.bd;
+  final isBd = first.type == ItemType.bd || second.type == ItemType.bd;
   return LookupResult(
     type: isBd ? ItemType.bd : ItemType.livre,
-    title: google.title,
-    creator: pick(google.creator, openLibrary.creator),
-    year: google.year ?? openLibrary.year,
-    publisher: pick(google.publisher, openLibrary.publisher),
-    series: pick(google.series, openLibrary.series),
-    volume: pick(google.volume, openLibrary.volume),
-    genre: isBd ? '' : pick(google.genre, openLibrary.genre),
-    coverUrl: openLibrary.coverUrl ?? google.coverUrl,
-    source: 'Google Books + Open Library',
+    title: first.title,
+    creator: pick(first.creator, second.creator),
+    year: first.year ?? second.year,
+    publisher: pick(first.publisher, second.publisher),
+    series: pick(first.series, second.series),
+    volume: pick(first.volume, second.volume),
+    genre: isBd ? '' : pick(first.genre, second.genre),
+    coverUrl: second.coverUrl ?? first.coverUrl,
+    source: '${first.source} + ${second.source}',
   );
 }
 
@@ -461,7 +482,7 @@ LookupResult? parseMusicBrainz(Map<String, dynamic> json, String code) {
     type: ItemType.vinyle,
     title: _str(release['title']),
     creator: artist,
-    year: _year(release['date']),
+    year: yearFrom(release['date']),
     publisher: labels.isEmpty ? '' : labels.first,
     format: format,
     coverUrl: id == null ? null : 'https://coverartarchive.org/release/$id/front-500',
@@ -508,7 +529,7 @@ LookupResult? parseDiscogs(Map<String, dynamic> json) {
     type: ItemType.vinyle,
     title: dash < 0 ? full : full.substring(dash + 3).trim(),
     creator: artist,
-    year: _year(release['year']),
+    year: yearFrom(release['year']),
     publisher: strings(release['label']).firstOrNull ?? '',
     genre: strings(release['genre']).firstOrNull ?? '',
     format: format,

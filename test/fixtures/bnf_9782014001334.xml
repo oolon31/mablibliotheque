@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Recomposé à partir des zones de la vraie notice (catalogue.bnf.fr, 1er janvier 2027) ; zones inutiles omises. -->
+<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/" xmlns="http://catalogue.bnf.fr/namespaces/InterXMarc">
+<srw:version>1.2</srw:version><srw:numberOfRecords>1</srw:numberOfRecords>
+<srw:records><srw:record><srw:recordSchema>marcxchange</srw:recordSchema><srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb47399598x" type="Bibliographic">
+<mxc:datafield tag="010" ind1=" " ind2=" "><mxc:subfield code="a">978-2-01-400-133-4</mxc:subfield><mxc:subfield code="b">rel.</mxc:subfield><mxc:subfield code="d">10,50 EUR</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" "><mxc:subfield code="a">L'iris blanc</mxc:subfield><mxc:subfield code="b">Texte imprimé</mxc:subfield><mxc:subfield code="f">texte, Fabcaro</mxc:subfield><mxc:subfield code="g">dessins, Didier Conrad</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="0"><mxc:subfield code="a">Vanves</mxc:subfield><mxc:subfield code="c">Hachette</mxc:subfield><mxc:subfield code="d">DL 2023</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="214" ind1=" " ind2="3"><mxc:subfield code="a">impr. en Roumanie</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="225" ind1="1" ind2=" "><mxc:subfield code="a">Une aventure d'Astérix</mxc:subfield><mxc:subfield code="v">40</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="461" ind1=" " ind2="0"><mxc:subfield code="0">36946523</mxc:subfield><mxc:subfield code="t">Une aventure d'Astérix.</mxc:subfield><mxc:subfield code="v">40</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" "><mxc:subfield code="a">805</mxc:subfield><mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="700" ind1=" " ind2="|"><mxc:subfield code="a">Fabcaro</mxc:subfield><mxc:subfield code="f">1973-....</mxc:subfield><mxc:subfield code="4">070</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|"><mxc:subfield code="a">Conrad</mxc:subfield><mxc:subfield code="b">Didier</mxc:subfield><mxc:subfield code="4">440</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|"><mxc:subfield code="a">Goscinny</mxc:subfield><mxc:subfield code="b">René</mxc:subfield><mxc:subfield code="4">100</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="702" ind1=" " ind2="|"><mxc:subfield code="a">Uderzo</mxc:subfield><mxc:subfield code="b">Albert</mxc:subfield><mxc:subfield code="4">100</mxc:subfield></mxc:datafield>
+</mxc:record>
+</srw:recordData></srw:record></srw:records></srw:searchRetrieveResponse>

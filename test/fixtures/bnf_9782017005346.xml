@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Recomposé à partir des zones de la vraie notice (catalogue.bnf.fr, 1er janvier 2027) ; zones inutiles omises. -->
+<srw:searchRetrieveResponse xmlns:srw="http://www.loc.gov/zing/srw/" xmlns="http://catalogue.bnf.fr/namespaces/InterXMarc">
+<srw:version>1.2</srw:version><srw:numberOfRecords>1</srw:numberOfRecords>
+<srw:records><srw:record><srw:recordSchema>marcxchange</srw:recordSchema><srw:recordData>
+<mxc:record xmlns:mxc="info:lc/xmlns/marcxchange-v2" format="UNIMARC" id="ark:/12148/cb451853617" type="Bibliographic">
+<mxc:datafield tag="010" ind1=" " ind2=" "><mxc:subfield code="a">978-2-01-700534-6</mxc:subfield><mxc:subfield code="b">rel.</mxc:subfield><mxc:subfield code="d">5 EUR</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="200" ind1="1" ind2=" "><mxc:subfield code="a">La tempête de neige</mxc:subfield><mxc:subfield code="b">Texte imprimé</mxc:subfield><mxc:subfield code="f">Nickelodeon</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="210" ind1=" " ind2=" "><mxc:subfield code="a">Vanves</mxc:subfield><mxc:subfield code="c">Hachette jeunesse</mxc:subfield><mxc:subfield code="d">DL 2017</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="225" ind1="1" ind2="9"><mxc:subfield code="a">Paw patrol, la Pat' patrouille</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="461" ind1=" " ind2="0"><mxc:subfield code="0">44494195</mxc:subfield><mxc:subfield code="t">Paw patrol, la Pat' patrouille</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="686" ind1=" " ind2=" "><mxc:subfield code="a">809</mxc:subfield><mxc:subfield code="2">Cadre de classement de la Bibliographie nationale française</mxc:subfield></mxc:datafield>
+<mxc:datafield tag="710" ind1="|" ind2="|"><mxc:subfield code="3">14071010</mxc:subfield><mxc:subfield code="a">Nickelodeon</mxc:subfield><mxc:subfield code="4">070</mxc:subfield></mxc:datafield>
+</mxc:record>
+</srw:recordData></srw:record></srw:records></srw:searchRetrieveResponse>

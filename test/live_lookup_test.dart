@@ -33,6 +33,7 @@ void main() {
   }
 
   test('roman', () => check('9782070360024', ItemType.livre, 'étranger'), skip: !live);
+  test('album jeunesse français', () => check('9782017005346', ItemType.livre, 'tempête de neige'), skip: !live);
   test('BD', () => check('9782203001169', ItemType.bd, 'lune'), skip: !live);
   test('vinyle', () => check('196587737313', ItemType.vinyle, 'random access'), skip: !live);
   test('couverture téléchargeable', () async {
